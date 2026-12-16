@@ -90,7 +90,7 @@ The installer is created in the `legacy/release/` folder.
 </details>
 
 ## Translations
-Adding a language needs no code, just one file in `legacy/src/locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
+Adding a language needs no code, just one file in `locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
 
 ## License
 This project is open-source and free to use.

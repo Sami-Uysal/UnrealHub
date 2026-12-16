@@ -5,11 +5,22 @@ Son güncelleme: 2026-12-16
 ## Şu an
 
 - Karar: masaüstü uygulaması saf Rust, egui ile yazılacak. Plan: `docs/plans/2026-12-16-rust-redesign.md`.
-- Çalışma dalı `rust-2.0` (yerel, gönderilmedi). Electron uygulaması `legacy/` içine taşındı ve donduruldu; Rust uygulaması kökte kurulacak (`Cargo.toml`, `src/`, `locales/`). Aşağıdaki `electron/`, `src/`, `scripts/` yolları `legacy/` altındadır.
+- Çalışma dalı `rust-2.0` (yerel, gönderilmedi). Electron uygulaması `legacy/` içine taşındı ve donduruldu; Rust uygulaması kökte (`Cargo.toml`, `src/`, `locales/`). "Faz 0" ve "Bilinen sorunlar" bölümleri Electron sürümünü anlatır, oradaki yollar `legacy/` altındadır.
 - `release.yml` `v*` etiketinde hâlâ `legacy/` içindeki Electron'u yayınlar; Rust paketi hazır olunca değişmeli.
 - Faz 0 (Electron 1.6.2) kodu `rust-2.0` dalında commit edildi; yayın yapılmadı. `tsc`, tarama/sürüm/tepsi betikleri ve `vite build` geçiyor. Uygulama açılarak denenmedi, kurulum paketi üretilmedi.
-- Faz 1: Seçenek 3 (kartlar ve ayrıntı paneli) seçildi, yedi ekran çizildi. Sırada Faz 2 (Rust çekirdeği).
-- Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `legacy/src/locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `npm run locale:check` (CI: `check.yml`). `epic-auth.ts` içindeki giriş ve indirme hataları hâlâ İngilizce.
+- Faz 1: Seçenek 3 (kartlar ve ayrıntı paneli) seçildi, yedi ekran çizildi.
+- Faz 2, birinci bölüm bitti: kökte `unreal-hub` 2.0.0-alpha.1 crate'i; `store` (veri dosyaları), `detect` (motor ve proje algılama), `i18n`. Sırada proje işlemleri, git, ini ve yedek. Arayüz yok.
+- Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `cargo test locale`. CI (`check.yml`) şimdilik yalnız `legacy/` dosyalarını denetler.
+
+## Rust çekirdeği
+
+- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (20 test).
+- Penceresiz deneme, yalnız okur: `unreal-hub scan engines|projects [--data-dir KLASÖR]`.
+- Bu makinede release derlemesiyle süre (10 tekrar, dosya önbelleği sıcak): motorlar 3-7 ms (3 motor), projeler 9-17 ms (6 proje). İlk çalıştırmada 29 ms ve 70 ms.
+- İlk yazmadan önce JSON dosyaları `backup-before-2.0/` klasörüne bir kez kopyalanır. `epic_token.json` düz metin token içerdiği için kopyalanmaz.
+- Bozuk dosyaya yazılmaz, `store-corrupt` kodu döner; `set_aside_corrupt` dosyayı yeniden adlandırıp yolu açar.
+- Gizlenen projeler iki dosyaya da yazılır. Eski gizlenenlerin `excluded.json` dosyasına geçmesi için açılışta `sync_hidden`, bulunan motorların eklentiye görünmesi için tarama sonrası `remember_engines` çağrılmalı (arayüz adımında).
+- Denenmedi: gerçek `LauncherInstalled.dat` ve `.item` dosyaları (bu makinede yok), GUID ile kayıtlı kaynak derleme, Linux ve macOS.
 
 ## Faz 0 ile düzelenler
 

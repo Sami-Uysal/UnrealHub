@@ -90,7 +90,7 @@ Kurulum dosyası `legacy/release/` klasöründe oluşturulur.
 </details>
 
 ## Çeviri
-Yeni dil eklemek için kod yazmak gerekmez: `legacy/src/locales/` içine tek bir dosya yeter. Adımlar (İngilizce): [docs/TRANSLATING.md](docs/TRANSLATING.md). Çince çeviri GoldenDragons'a ait.
+Yeni dil eklemek için kod yazmak gerekmez: `locales/` içine tek bir dosya yeter. Adımlar (İngilizce): [docs/TRANSLATING.md](docs/TRANSLATING.md). Çince çeviri GoldenDragons'a ait.
 
 ## Lisans
 Bu proje açık kaynaklıdır ve tamamen ücretsizdir.

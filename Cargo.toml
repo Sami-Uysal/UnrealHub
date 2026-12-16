@@ -1,0 +1,25 @@
+[package]
+name = "unreal-hub"
+version = "2.0.0-alpha.1"
+edition = "2024"
+license = "MIT"
+description = "Unreal Engine and project manager"
+repository = "https://github.com/Sami-Uysal/UnrealHub"
+publish = false
+include = ["/src", "/locales", "/build.rs", "/LICENSE", "/README.md"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
