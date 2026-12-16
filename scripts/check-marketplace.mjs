@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 // are observed together. Requires Node.js 22+ for its built-in WebSocket client.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-const executable = path.resolve(root, process.argv[2] || `release/${version}/UnrealHub-Windows-${version}-zh-CN-Portable.exe`);
+const executable = path.resolve(root, process.argv[2] || `release/${version}/UnrealHub-Windows-${version}-Portable.exe`);
 const profile = await mkdtemp(path.join(tmpdir(), 'UnrealHub-Marketplace-Test-'));
 const port = 19351;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));

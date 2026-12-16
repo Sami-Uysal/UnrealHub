@@ -8,7 +8,8 @@ import {
     readJsonFile, writeJsonFile
 } from '../services/configStore';
 import { getProjectSizeCached } from '../services/scanner';
-import { getProjectScan, getProjectsComplete } from '../services/scanCoordinator';
+import { findEditor, registeredBuilds } from '../services/launcher';
+import { getEnginesComplete, getProjectScan, getProjectsComplete } from '../services/scanCoordinator';
 
 export function registerProjectHandlers() {
     ipcMain.handle('get-projects', () => getProjectsComplete());
@@ -114,75 +115,10 @@ export function registerProjectHandlers() {
             const association = projectData.EngineAssociation;
             if (!association) throw new Error('No EngineAssociation found');
 
-            const config = await loadConfig();
-            let engineExe = '';
-
-            for (const ep of config.enginePaths) {
-                if (!existsSync(ep)) continue;
-                const checkPaths = [
-                    // Windows
-                    path.join(ep, 'Engine', 'Binaries', 'Win64', 'UnrealEditor.exe'),
-                    path.join(ep, 'Engine', 'Binaries', 'Win64', 'UE4Editor.exe'),
-                    // Mac
-                    path.join(ep, 'Engine', 'Binaries', 'Mac', 'UnrealEditor.app', 'Contents', 'MacOS', 'UnrealEditor'),
-                    path.join(ep, 'Engine', 'Binaries', 'Mac', 'UE4Editor.app', 'Contents', 'MacOS', 'UE4Editor'),
-                    // Linux
-                    path.join(ep, 'Engine', 'Binaries', 'Linux', 'UnrealEditor'),
-                    path.join(ep, 'Engine', 'Binaries', 'Linux', 'UE4Editor'),
-                    
-                    // Windows subfolders
-                    path.join(ep, `UE_${association}`, 'Engine', 'Binaries', 'Win64', 'UnrealEditor.exe'),
-                    path.join(ep, association, 'Engine', 'Binaries', 'Win64', 'UnrealEditor.exe'),
-                    // Mac subfolders
-                    path.join(ep, `UE_${association}`, 'Engine', 'Binaries', 'Mac', 'UnrealEditor.app', 'Contents', 'MacOS', 'UnrealEditor'),
-                    path.join(ep, association, 'Engine', 'Binaries', 'Mac', 'UnrealEditor.app', 'Contents', 'MacOS', 'UnrealEditor'),
-                    // Linux subfolders
-                    path.join(ep, `UE_${association}`, 'Engine', 'Binaries', 'Linux', 'UnrealEditor'),
-                    path.join(ep, association, 'Engine', 'Binaries', 'Linux', 'UnrealEditor')
-                ];
-
-                // Direct version match approach:
-                if (path.basename(ep) === `UE_${association}` || path.basename(ep) === association) {
-                    checkPaths.push(
-                        path.join(ep, 'Engine', 'Binaries', 'Win64', 'UnrealEditor.exe'),
-                        path.join(ep, 'Engine', 'Binaries', 'Win64', 'UE4Editor.exe'),
-                        path.join(ep, 'Engine', 'Binaries', 'Mac', 'UnrealEditor.app', 'Contents', 'MacOS', 'UnrealEditor'),
-                        path.join(ep, 'Engine', 'Binaries', 'Mac', 'UE4Editor.app', 'Contents', 'MacOS', 'UE4Editor'),
-                        path.join(ep, 'Engine', 'Binaries', 'Linux', 'UnrealEditor'),
-                        path.join(ep, 'Engine', 'Binaries', 'Linux', 'UE4Editor')
-                    );
-                }
-
-                for (const cp of checkPaths) {
-                    if (existsSync(cp)) {
-                        engineExe = cp;
-                        break;
-                    }
-                }
-                if (engineExe) break;
-            }
-
-            if (!engineExe) {
-                // Try from Windows registry if custom source build (optional, skipping for now) 
-                // Fallback to searching all configured engine paths
-                const dirs = await fs.readdir(config.enginePaths[0] || '').catch(() => []);
-                for (const d of dirs) {
-                    if (d.includes(association)) {
-                        const fallbackPaths = [
-                            path.join(config.enginePaths[0], d, 'Engine', 'Binaries', 'Win64', 'UnrealEditor.exe'),
-                            path.join(config.enginePaths[0], d, 'Engine', 'Binaries', 'Mac', 'UnrealEditor.app', 'Contents', 'MacOS', 'UnrealEditor'),
-                            path.join(config.enginePaths[0], d, 'Engine', 'Binaries', 'Linux', 'UnrealEditor')
-                        ];
-                        for (const cp of fallbackPaths) {
-                            if (existsSync(cp)) {
-                                engineExe = cp;
-                                break;
-                            }
-                        }
-                        if (engineExe) break;
-                    }
-                }
-            }
+            const registered = (await registeredBuilds()).get(association.replace(/[{}]/g, '').toLowerCase());
+            const enginePath = registered ?? (await getEnginesComplete())
+                .find(engine => `${engine.version}.`.startsWith(`${association}.`))?.path;
+            const engineExe = enginePath && findEditor(enginePath);
 
             if (engineExe) {
                 const { spawn } = await import('node:child_process');
@@ -328,9 +264,8 @@ export function registerProjectHandlers() {
         const defaultPath = `${projectName}_Backup_${new Date().toISOString().replace(/[:.]/g, '-')}.zip`;
 
         const { filePath } = await dialog.showSaveDialog({
-            title: 'Save Smart Backup',
             defaultPath: defaultPath,
-            filters: [{ name: 'Zip Archives', extensions: ['zip'] }]
+            filters: [{ name: 'ZIP', extensions: ['zip'] }]
         });
 
         if (!filePath) return { success: false, canceled: true };

@@ -136,7 +136,7 @@ export async function discoverProjectFiles(roots: string[], options: DiscoveryOp
 export function parseRegisteredBuilds(output: string): Map<string, string> {
     const builds = new Map<string, string>();
     for (const line of output.split(/\r?\n/)) {
-        const match = line.match(/^\s*(\{?[0-9a-f-]{36}\}?)\s+REG_SZ\s+(.+?)\s*$/i);
+        const match = line.match(/^\s+(.+?)\s+REG_SZ\s+(.+?)\s*$/);
         if (match) builds.set(match[1].replace(/[{}]/g, '').toLowerCase(), match[2]);
     }
     return builds;

@@ -4,6 +4,7 @@ import { discoverEngines, pathKey } from './discovery';
 import { scanProjects } from './scanner';
 import type { Project } from './configStore';
 import { loadConfig, STORE_PATH, EXCLUDED_PATH } from './configStore';
+import { registeredEnginePaths } from './launcher';
 
 export interface ScanSnapshot<T> {
     items: T[];
@@ -66,7 +67,7 @@ export function createScanCoordinator<T extends { path: string }>(
 
 const engines = createScanCoordinator<DiscoveredEngine>(async options => {
     const config = await loadConfig();
-    return discoverEngines(config.enginePaths, options);
+    return discoverEngines([...await registeredEnginePaths(), ...config.enginePaths], options);
 });
 const projects = createScanCoordinator<Project>(scanProjects);
 

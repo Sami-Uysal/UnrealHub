@@ -1,4 +1,9 @@
 {
+  "language": "简体中文",
+  "tray": {
+    "show": "显示窗口",
+    "quit": "退出 UnrealHub"
+  },
   "sidebar": {
     "projects": "项目",
     "engines": "引擎",
@@ -121,6 +126,7 @@
     "loading": "正在加载…",
     "error": "无法加载 Git 历史。",
     "notRepo": "此项目不是有效的 Git 仓库。",
+    "noChanges": "没有需要备份的更改。",
     "current": "当前"
   },
   "contextMenu": {

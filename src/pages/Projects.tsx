@@ -313,7 +313,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onOpenGit, onOpenCon
                                     type: 'alert',
                                     variant: 'destructive',
                                     title: t('dialogs.error'),
-                                    message: t('dialogs.gitAutoBackupError', { error: res.error }),
+                                    message: res.error === 'notRepo' ? t('git.notRepo') : res.error === 'noChanges' ? t('git.noChanges') : t('dialogs.gitAutoBackupError', { error: res.error }),
                                     onConfirm: () => { }
                                 });
                             }

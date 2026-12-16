@@ -25,7 +25,8 @@ interface GraphLink {
     color: string;
 }
 
-const formatRelativeDate = (dateStr: string): string => {
+const formatRelativeDate = (dateStr: string, language: string): string => {
+    const relative = new Intl.RelativeTimeFormat(language, { numeric: 'auto', style: 'short' });
     const date = new Date(dateStr);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
@@ -35,17 +36,17 @@ const formatRelativeDate = (dateStr: string): string => {
     const diffWeeks = Math.floor(diffDays / 7);
     const diffMonths = Math.floor(diffDays / 30);
 
-    if (diffMins < 1) return 'just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays < 7) return `${diffDays}d ago`;
-    if (diffWeeks < 5) return `${diffWeeks}w ago`;
-    if (diffMonths < 12) return `${diffMonths}mo ago`;
-    return date.toLocaleDateString();
+    if (diffMins < 1) return relative.format(0, 'second');
+    if (diffMins < 60) return relative.format(-diffMins, 'minute');
+    if (diffHours < 24) return relative.format(-diffHours, 'hour');
+    if (diffDays < 7) return relative.format(-diffDays, 'day');
+    if (diffWeeks < 5) return relative.format(-diffWeeks, 'week');
+    if (diffMonths < 12) return relative.format(-diffMonths, 'month');
+    return date.toLocaleDateString(language);
 };
 
 export const GitHistoryPage: React.FC<GitHistoryPageProps> = ({ projectPath, projectName, onBack }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [commits, setCommits] = useState<GitCommit[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -431,7 +432,7 @@ export const GitHistoryPage: React.FC<GitHistoryPageProps> = ({ projectPath, pro
                                                         </div>
                                                         <div className="flex items-center gap-1 text-slate-600">
                                                             <Clock size={10} />
-                                                            <span className="text-[10px]">{formatRelativeDate(commit.date)}</span>
+                                                            <span className="text-[10px]">{formatRelativeDate(commit.date, i18n.language)}</span>
                                                         </div>
                                                     </div>
                                                 </div>

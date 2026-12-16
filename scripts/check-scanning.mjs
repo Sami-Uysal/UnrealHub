@@ -60,6 +60,23 @@ try {
     assert.equal(await discovery.resolveEngineVersion(rootProject, '5.7', new Map()), '5.7');
     assert.equal(await discovery.resolveEngineVersion(rootProject, '{unknown}', new Map()), undefined);
 
+    const named = discovery.parseRegisteredBuilds(`HKEY_CURRENT_USER\\Software\\Epic Games\\Unreal Engine\\Builds\r\n    5.7    REG_SZ    ${installed}\r\n`);
+    assert.deepEqual([...named], [['5.7', installed]], 'Launcher V2 registers builds by version, not GUID');
+
+    const launcher = await compile('electron/services/launcher.ts');
+    assert.deepEqual(launcher.parseEnginesCache(JSON.stringify([
+        { appId: { appName: 'UE_5.8' }, installed: false, incomplete: true, installLocation: 'D:\\UE_5.8' },
+        { appId: { appName: 'UE_5.5' }, installed: false, installLocation: null },
+    ])), ['D:\\UE_5.8'], 'a half-updated engine is still listed');
+    assert.deepEqual(launcher.parseEnginesCache('{broken'), []);
+    assert.deepEqual(launcher.parseLauncherInstalled(JSON.stringify({ InstallationList: [
+        { AppName: 'UE_5.7', InstallLocation: 'D:\\UE_5.7' }, { AppName: 'Fortnite', InstallLocation: 'D:\\Fortnite' },
+    ] })), ['D:\\UE_5.7']);
+    assert.deepEqual(launcher.parseFabDownloads([
+        JSON.stringify({ uid: 'a', title: 'Trees', downloads: [{ path: 'D:\\Vault\\TreesV1', cache_size: 5, complete: true }, { path: 'D:\\Vault\\Half', complete: false }] }),
+        '{broken', '',
+    ].join('\n')), [{ id: 'a', title: 'Trees', path: 'D:\\Vault\\TreesV1', size: 5 }]);
+
     // Resource trees must not delay discovery of sibling/nested projects.
     const contentRoot = path.join(projectRoot, 'Content');
     for (let index = 0; index < 200; index++) {

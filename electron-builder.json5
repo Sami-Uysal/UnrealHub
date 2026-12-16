@@ -7,7 +7,7 @@
   "publish": [
     {
       "provider": "github",
-      "owner": "GoldenDragons",
+      "owner": "Sami-Uysal",
       "repo": "UnrealHub"
     }
   ],
@@ -49,7 +49,7 @@
     "displayLanguageSelector": true
   },
   "portable": {
-    "artifactName": "${productName}-Windows-${version}-zh-CN-Portable.${ext}"
+    "artifactName": "${productName}-Windows-${version}-Portable.${ext}"
   },
   "linux": {
     "target": [

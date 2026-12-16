@@ -1,26 +1,18 @@
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { exec, execFile } from 'node:child_process';
+import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
     Project, loadConfig,
     STORE_PATH, EXCLUDED_PATH, SIZES_CACHE_PATH,
     readJsonFile, writeJsonFile
 } from './configStore';
-import { discoverProjectFiles, parseRegisteredBuilds, pathKey, resolveEngineVersion } from './discovery';
+import { discoverProjectFiles, pathKey, resolveEngineVersion } from './discovery';
 import type { DiscoveryOptions, DiscoveredEngine } from './discovery';
+import { registeredBuilds } from './launcher';
 
 const execAsync = promisify(exec);
-const execFileAsync = promisify(execFile);
-
-async function registeredBuilds(): Promise<Map<string, string>> {
-    if (process.platform !== 'win32') return new Map();
-    try {
-        const { stdout } = await execFileAsync('reg.exe', ['query', 'HKCU\\Software\\Epic Games\\Unreal Engine\\Builds'], { windowsHide: true, timeout: 5000 });
-        return parseRegisteredBuilds(stdout);
-    } catch { return new Map(); }
-}
 
 async function readProject(fullPath: string): Promise<Project | null> {
     try {

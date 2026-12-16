@@ -1,4 +1,9 @@
 {
+  "language": "English",
+  "tray": {
+    "show": "Show window",
+    "quit": "Quit UnrealHub"
+  },
   "sidebar": {
     "projects": "Projects",
     "engines": "Engines",
@@ -121,6 +126,7 @@
     "loading": "Loading...",
     "error": "Failed to load Git history.",
     "notRepo": "This project is not a valid Git repository.",
+    "noChanges": "No changes to back up.",
     "current": "Current"
   },
   "contextMenu": {

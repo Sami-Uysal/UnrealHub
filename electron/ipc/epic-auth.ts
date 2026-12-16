@@ -632,7 +632,6 @@ export function registerEpicAuthHandlers() {
 
     ipcMain.handle('epic-select-vault-dir', async () => {
         const result = await dialog.showOpenDialog({
-            title: 'Select Vault Cache Directory',
             properties: ['openDirectory', 'createDirectory']
         });
         if (!result.canceled && result.filePaths.length > 0) {

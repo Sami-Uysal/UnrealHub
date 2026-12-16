@@ -1,18 +1,11 @@
 import { app, autoUpdater, BrowserWindow, ipcMain, Menu, nativeImage, Tray } from 'electron';
 
-const labels = {
-    en: { show: 'Show window', quit: 'Quit UnrealHub' },
-    tr: { show: 'Pencereyi göster', quit: "UnrealHub'dan çık" },
-    zh: { show: '显示窗口', quit: '退出 UnrealHub' },
-};
-
 export function createTrayController(iconPath: string, showWindow: () => void) {
     let tray: Tray | null = null;
     let quitting = false;
-    let language = app.getLocale();
+    let text = { show: 'Show window', quit: 'Quit UnrealHub' };
     const allowQuit = () => { quitting = true; };
     const updateMenu = () => {
-        const text = /^zh/i.test(language) ? labels.zh : /^tr/i.test(language) ? labels.tr : labels.en;
         tray?.setContextMenu(Menu.buildFromTemplate([
             { label: text.show, click: showWindow },
             { type: 'separator' },
@@ -27,9 +20,10 @@ export function createTrayController(iconPath: string, showWindow: () => void) {
         tray?.destroy();
         tray = null;
     });
-    ipcMain.handle('tray-set-language', (_, value: unknown) => {
-        if (typeof value === 'string' && /^(en|tr|zh)(?:-|$)/i.test(value)) {
-            language = value;
+    ipcMain.handle('tray-set-labels', (_, value?: { show?: unknown; quit?: unknown }) => {
+        const { show, quit } = value ?? {};
+        if (typeof show === 'string' && show && typeof quit === 'string' && quit) {
+            text = { show, quit };
             updateMenu();
         }
     });

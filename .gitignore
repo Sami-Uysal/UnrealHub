@@ -33,3 +33,5 @@ projects.json
 extracted
 # Local agent runtime state
 .omx/
+graphify-out/
+/assetsmanager/

@@ -73,13 +73,13 @@ export function registerGitHandlers() {
             const git = simpleGit(path.dirname(projectPath));
             const isRepo = await git.checkIsRepo();
             if (!isRepo) {
-                return { success: false, error: 'Not a git repository' };
+                return { success: false, error: 'notRepo' };
             }
 
             // check if there's anything to commit
             const status = await git.status();
             if (status.isClean()) {
-                return { success: false, error: 'No changes to backup' };
+                return { success: false, error: 'noChanges' };
             }
 
             await git.add('.');

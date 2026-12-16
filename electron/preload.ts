@@ -51,7 +51,7 @@ contextBridge.exposeInMainWorld('unreal', {
   maximize: () => ipcRenderer.invoke('window-maximize'),
   close: () => ipcRenderer.invoke('window-close'),
   quit: () => ipcRenderer.invoke('window-quit'),
-  setTrayLanguage: (language: string) => ipcRenderer.invoke('tray-set-language', language),
+  setTrayLabels: (labels: { show: string; quit: string }) => ipcRenderer.invoke('tray-set-labels', labels),
 
   // Marketplace API
   scanEnginePlugins: (enginePath: string) => ipcRenderer.invoke('scan-engine-plugins', enginePath),

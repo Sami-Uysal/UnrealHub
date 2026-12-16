@@ -1,4 +1,9 @@
 {
+  "language": "Türkçe",
+  "tray": {
+    "show": "Pencereyi göster",
+    "quit": "UnrealHub'dan çık"
+  },
   "sidebar": {
     "projects": "Projeler",
     "engines": "Motorlar",
@@ -121,6 +126,7 @@
     "loading": "Yükleniyor...",
     "error": "Git geçmişi yüklenemedi.",
     "notRepo": "Bu proje geçerli bir Git deposu değil.",
+    "noChanges": "Yedeklenecek değişiklik yok.",
     "current": "Mevcut"
   },
   "contextMenu": {

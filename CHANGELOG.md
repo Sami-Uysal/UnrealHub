@@ -1,6 +1,16 @@
-# 改动日志
+# Değişiklik günlüğü
 
-本仓库是 Sami-Uysal/UnrealHub 的修改版，保留上游历史与 MIT 许可证。下列版本号为本 Fork 的版本，不代表上游官方发行版。
+## 1.6.2
+
+- Epic Games Launcher V2 ile kurulan motorlar, klasör eklemeden bulunur. Kaynaklar: launcher'ın motor listesi, Windows kayıt defteri ve eski `LauncherInstalled.dat`.
+- Argümanla başlatılan proje, kendi sürümündeki motorla açılır. Önceden motor klasörü doğrudan eklenmişse sürüme bakılmıyordu.
+- Launcher V2'nin Fab indirmeleri, dosyaları diskte duruyorsa pazar sayfasında listelenir.
+- Yeni dil eklemek için `src/locales/` içine tek dosya koymak yeterli; uygulama dosyayı kendisi bulur. Rehber: `docs/TRANSLATING.md`.
+- Dil seçimi Ayarlar'da açılır listeye taşındı. Sistem dili desteklenmiyorsa uygulama Türkçe yerine İngilizce açılır.
+- Git geçmişindeki tarihler ve Git yedeği uyarıları seçili dilde gösterilir.
+- GoldenDragons'ın `1.6.2-zh.1` ve `1.6.2-zh.2` değişiklikleri dahildir: alt klasör taraması, sürüm grupları, sistem tepsisi ve Çince dil desteği.
+
+Aşağıdaki `-zh` sürümleri GoldenDragons fork'unda yayınlandı.
 
 ## 1.6.2-zh.2 — 2026-11-05
 

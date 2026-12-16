@@ -91,7 +91,7 @@ export const TagManagerModal: React.FC<TagManagerModalProps> = ({ projectPath, a
                     return (
                         <div className="mb-6">
                             <p className="text-[10px] text-slate-500 uppercase font-bold mb-2 tracking-wider">
-                                {t('dialogs.suggestedTags') || 'ETİKETLER'}
+                                {t('dialogs.suggestedTags')}
                             </p>
                             <div className="flex flex-wrap gap-2">
                                 {globalTags.map(tag => (

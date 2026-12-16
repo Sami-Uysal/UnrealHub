@@ -1,10 +1,10 @@
 # UnrealHub 中文使用说明
 
-当前版本：**1.6.2-zh.2**。这是 [Sami-Uysal/UnrealHub](https://github.com/Sami-Uysal/UnrealHub) 的修改版；界面截图、功能介绍和下载见 [主页](README.md)，逐版本变更见 [改动日志](CHANGELOG.md)。
+当前版本：**1.6.2**。功能介绍见 [主页](README.md)，逐版本变更见 [改动日志](CHANGELOG.md)。简体中文支持由 GoldenDragons 贡献。想添加其他语言，请看 [翻译说明（英文）](docs/TRANSLATING.md)。
 
 ## 后台托盘运行
 
-当前版本为 `1.6.2-zh.2`，产物在 `release/1.6.2-zh.2/`。右上角关闭按钮和 Alt+F4 会隐藏主窗口并保留后台任务。点击/双击托盘图标或选择“显示窗口”恢复；右键托盘 → “退出 UnrealHub”才会真正结束进程。重复打开同一配置下的 exe 会唤起原窗口。
+右上角关闭按钮和 Alt+F4 会隐藏主窗口并保留后台任务。点击/双击托盘图标或选择“显示窗口”恢复；右键托盘 → “退出 UnrealHub”才会真正结束进程。重复打开同一配置下的 exe 会唤起原窗口。
 
 托盘图标可能被 Windows 放入任务栏右侧“显示隐藏的图标”区域。普通最小化按钮仍将窗口最小化到任务栏。托盘菜单跟随中/英/土语言选择。
 
@@ -12,9 +12,9 @@
 
 ## 运行与升级
 
-从 [最新发布](https://github.com/GoldenDragons/UnrealHub/releases/latest) 下载安装版或免安装版。运行 exe 无需 Node.js；使用新版前先关闭旧版即可，已保存的搜索路径和界面设置可继续使用。
+从 [最新发布](https://github.com/Sami-Uysal/UnrealHub/releases/latest) 下载安装版或免安装版。运行 exe 无需 Node.js；使用新版前先关闭旧版即可，已保存的搜索路径和界面设置可继续使用。
 
-本地编译输出：`release/1.6.2-zh.2/`。`win-unpacked/UnrealHub.exe` 必须和整个文件夹一起保留，不能单独复制该 exe。
+本地编译输出：`release/1.6.2/`。`win-unpacked/UnrealHub.exe` 必须和整个文件夹一起保留，不能单独复制该 exe。
 
 ## 递归搜索
 
@@ -62,4 +62,4 @@ Windows 若在 electron-builder 24 解压 winCodeSign 工具时遇到 macOS 符�
 
 扫描合成目录测试、数字版本排序测试、实际 exe 的版本按钮/分组/搜索/列表测试、商城连续导航及截图检查通过。大目录真实路径测试也确认了后台扫描过程中结果可见；阶段数量不代表全部项目或固定性能承诺。
 
-原有 lint 问题未清理；安装流程、Epic 登录和资源下载未验收。此前安全审计发现的令牌存储等问题尚未加固，参见 [主页的已知限制](README.md#已知限制)。更新源为本 Fork 的 Releases。
+原有 lint 问题未清理；安装流程、Epic 登录和资源下载未验收。此前安全审计发现的令牌存储等问题尚未加固。

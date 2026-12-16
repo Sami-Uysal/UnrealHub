@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { languages } from '../i18n';
 import { useAppearance } from '../context/AppearanceContext';
 import { Folder, Trash2, Plus, Play, FolderOpen, FileText, Eraser, Copy, Settings as SettingsIcon, Tag, StickyNote, Palette, Sparkles, ChevronRight, FolderX, RefreshCw, Archive } from 'lucide-react';
 
@@ -182,11 +183,6 @@ export const SettingsPage: React.FC = () => {
         await loadPaths();
     };
 
-    const changeLanguage = (lng: string) => {
-        i18n.changeLanguage(lng);
-        localStorage.setItem('i18nextLng', lng);
-    };
-
     const toggleContextMenu = (key: keyof ContextMenuConfig) => {
         const newConfig = { ...menuConfig, [key]: !menuConfig[key] };
         setMenuConfig(newConfig);
@@ -275,15 +271,14 @@ export const SettingsPage: React.FC = () => {
             <div className="space-y-6">
                 <SectionCard icon={Palette} title={t('settings.appearance')}>
                     <SettingRow label={t('settings.language')} description={t('settings.selectLanguage')}>
-                        <SegmentPicker
-                            options={[
-                                { key: 'tr', label: 'Türkçe' },
-                                { key: 'en', label: 'English' },
-                                { key: 'zh-CN', label: '简体中文' },
-                            ]}
+                        <select
+                            aria-label={t('settings.language')}
                             value={i18n.resolvedLanguage || i18n.language}
-                            onChange={changeLanguage}
-                        />
+                            onChange={event => i18n.changeLanguage(event.target.value)}
+                            className="bg-slate-800 text-slate-200 text-sm font-medium px-3 py-2 rounded-xl border border-white/10 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
+                        >
+                            {languages.map(({ key, label }) => <option key={key} value={key} lang={key}>{label}</option>)}
+                        </select>
                     </SettingRow>
 
                     <SettingRow label={t('settings.accentColor')}>

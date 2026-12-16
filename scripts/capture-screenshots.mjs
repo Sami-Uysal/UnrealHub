@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // Capture the actual maximized packaged interface using isolated, synthetic projects. Requires Node.js 22+ for its built-in WebSocket client.
 const root = fileURLToPath(new URL('../', import.meta.url));
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-const executable = path.resolve(root, process.argv[2] || `release/${version}/UnrealHub-Windows-${version}-zh-CN-Portable.exe`);
+const executable = path.resolve(root, process.argv[2] || `release/${version}/UnrealHub-Windows-${version}-Portable.exe`);
 const profile = await mkdtemp(path.join(tmpdir(), 'UnrealHub-Marketplace-Test-'));
 const fixtureRoot = path.join(root, '.omx', 'screenshot-demo');
 const write = async (file, value) => {

@@ -2,6 +2,8 @@ import { ipcMain } from 'electron';
 import fs from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathKey } from '../services/discovery';
+import { fabDownloads } from '../services/launcher';
 
 interface UpluginData {
     FileVersion?: number;
@@ -233,7 +235,17 @@ export function registerMarketplaceHandlers() {
 
     // Get all vault cache assets
     ipcMain.handle('get-vault-assets', async () => {
-        return scanVaultCache();
+        const [vault, fab] = await Promise.all([scanVaultCache(), fabDownloads()]);
+        const known = vault.map(asset => pathKey(asset.installPath) + path.sep);
+        return [
+            ...vault,
+            ...fab
+                .filter(download => !known.some(item => item.startsWith(pathKey(download.path) + path.sep)))
+                .map((download): VaultAssetInfo => ({
+                    id: download.path, appName: download.title, catalogItemId: download.id, title: download.title,
+                    buildVersion: '', installPath: download.path, sizeBytes: download.size,
+                })),
+        ];
     });
 
     // Get installed manifests (.item files)
