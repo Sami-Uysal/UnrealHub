@@ -72,6 +72,8 @@ Boost your productivity even further! Use our official **[Flow Launcher Plugin](
 <summary>Click to view development instructions</summary>
 
 ```bash
+cd legacy
+
 # Install dependencies
 npm install
 
@@ -82,13 +84,13 @@ npm run dev
 npm run build
 ```
 
-The installer is created in the `release/` folder.
+The installer is created in the `legacy/release/` folder.
 
 **Technologies Used:** Electron, React + TypeScript, Vite, TailwindCSS
 </details>
 
 ## Translations
-Adding a language needs no code, just one file in `src/locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
+Adding a language needs no code, just one file in `legacy/src/locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
 
 ## License
 This project is open-source and free to use.

@@ -37,7 +37,7 @@ await write(path.join(profile, 'config.json'), {
     enginePaths: [path.join(fixtureRoot, 'Engines')],
     projectPaths: [path.join(fixtureRoot, 'Projects')], projectOverrides: {},
 });
-await mkdir(path.join(root, 'github-assets'), { recursive: true });
+await mkdir(path.join(root, '../github-assets'), { recursive: true });
 const port = 19355;
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -104,7 +104,7 @@ try {
         const png = Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64');
         assert.equal(png.readUInt32BE(16), viewport.width);
         assert.equal(png.readUInt32BE(20), viewport.height);
-        await writeFile(path.join(root, 'github-assets', `${name}-fullscreen.png`), png);
+        await writeFile(path.join(root, '../github-assets', `${name}-fullscreen.png`), png);
     };
     await waitFor('document.querySelectorAll("button[data-engine-version]").length === 4');
     await waitFor('document.querySelectorAll("section[data-project-version]").length === 3');

@@ -5,9 +5,11 @@ Son güncelleme: 2026-12-16
 ## Şu an
 
 - Karar: masaüstü uygulaması saf Rust, egui ile yazılacak. Plan: `docs/plans/2026-12-16-rust-redesign.md`.
-- Faz 0 (Electron 1.6.2) kodu hazır; commit ve yayın yapılmadı. `tsc`, tarama/sürüm/tepsi betikleri ve `vite build` geçiyor. Uygulama açılarak denenmedi, kurulum paketi üretilmedi.
+- Çalışma dalı `rust-2.0` (yerel, gönderilmedi). Electron uygulaması `legacy/` içine taşındı ve donduruldu; Rust uygulaması kökte kurulacak (`Cargo.toml`, `src/`, `locales/`). Aşağıdaki `electron/`, `src/`, `scripts/` yolları `legacy/` altındadır.
+- `release.yml` `v*` etiketinde hâlâ `legacy/` içindeki Electron'u yayınlar; Rust paketi hazır olunca değişmeli.
+- Faz 0 (Electron 1.6.2) kodu `rust-2.0` dalında commit edildi; yayın yapılmadı. `tsc`, tarama/sürüm/tepsi betikleri ve `vite build` geçiyor. Uygulama açılarak denenmedi, kurulum paketi üretilmedi.
 - Faz 1: Seçenek 3 (kartlar ve ayrıntı paneli) seçildi, yedi ekran çizildi. Sırada Faz 2 (Rust çekirdeği).
-- Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `src/locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `npm run locale:check` (CI: `check.yml`). `epic-auth.ts` içindeki giriş ve indirme hataları hâlâ İngilizce.
+- Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `legacy/src/locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `npm run locale:check` (CI: `check.yml`). `epic-auth.ts` içindeki giriş ve indirme hataları hâlâ İngilizce.
 
 ## Faz 0 ile düzelenler
 

@@ -8,13 +8,13 @@
 
 托盘图标可能被 Windows 放入任务栏右侧“显示隐藏的图标”区域。普通最小化按钮仍将窗口最小化到任务栏。托盘菜单跟随中/英/土语言选择。
 
-验证命令：`node scripts/check-tray.mjs`。
+验证命令（在 `legacy/` 目录中运行）：`node scripts/check-tray.mjs`。
 
 ## 运行与升级
 
 从 [最新发布](https://github.com/Sami-Uysal/UnrealHub/releases/latest) 下载安装版或免安装版。运行 exe 无需 Node.js；使用新版前先关闭旧版即可，已保存的搜索路径和界面设置可继续使用。
 
-本地编译输出：`release/1.6.2/`。`win-unpacked/UnrealHub.exe` 必须和整个文件夹一起保留，不能单独复制该 exe。
+本地编译输出：`legacy/release/1.6.2/`。`win-unpacked/UnrealHub.exe` 必须和整个文件夹一起保留，不能单独复制该 exe。
 
 ## 递归搜索
 
@@ -45,6 +45,7 @@
 ## 编译、测试与截图
 
 ```powershell
+cd legacy
 npm.cmd ci --no-audit --no-fund
 npx.cmd tsc --noEmit
 npm.cmd run build -- --publish never

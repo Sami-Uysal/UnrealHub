@@ -107,13 +107,13 @@ AMS'deki diğer kaynaklar: Leartes Cosmos kütüphanesi, Quixel listesi, Fab'dak
 
 ## Mimari
 
-Tek crate, geçiş boyunca `rust/` klasöründe. Modüller: `detect`, `projects`, `store`, `git`, `epic`, `plugins`, `ini`, `backup`, `update`, `ui`.
+Tek crate, repo kökünde (`Cargo.toml`, `src/`, `locales/`). Eski Electron uygulaması `legacy/` içinde, dondurulmuş davranış referansı. Modüller: `detect`, `projects`, `store`, `git`, `epic`, `plugins`, `ini`, `backup`, `update`, `ui`.
 
 - Veri: `%APPDATA%\unreal-hub\` ve mevcut JSON biçimi aynen kalır. İlk açılışta yedek, yazma geçici dosya + yeniden adlandırma ile.
 - Git: bugünkü gibi kurulu `git` çağrılır.
 - Epic girişi: sistem tarayıcısı + kod yapıştırma. Token Windows DPAPI ile saklanır; eski düz metin dosya taşınıp silinir.
 - Güncelleme: GitHub Releases, imzalı paket. 1.6.1 kullanıcıları için sürüme `latest.yml` ve sessiz kurulumu destekleyen NSIS paketi eklenir; eski uygulama 2.0'ı normal güncelleme olarak alır. Bu geçiş yayından önce gerçek 1.6.1 kurulumunda denenir.
-- Diller: tr, en, zh-CN. Aynı `src/locales/*.json` dosyaları derlemede gömülür; dosya adı dil kodu, `language` alanı görünen addır, eksik anahtar İngilizce gösterilir. Çekirdek hata metni değil hata kodu döndürür. Inter'de olmayan harfler için sistem yazı tipi yüklenir (Çince için Microsoft YaHei). Sağdan sola yazılan diller egui'de desteklenmediği için kapsam dışı.
+- Diller: tr, en, zh-CN. `legacy/src/locales/*.json` dosyaları kökteki `locales/` klasörüne alınır ve derlemede gömülür; dosya adı dil kodu, `language` alanı görünen addır, eksik anahtar İngilizce gösterilir. Çekirdek hata metni değil hata kodu döndürür. Inter'de olmayan harfler için sistem yazı tipi yüklenir (Çince için Microsoft YaHei). Sağdan sola yazılan diller egui'de desteklenmediği için kapsam dışı.
 - Korunan davranışlar: tepsi, tek örnek, artımlı tarama ve PR #1 ile gelen sürüm grupları.
 
 ## Tasarım yönü

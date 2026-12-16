@@ -1,6 +1,6 @@
 # Translating UnrealHub
 
-Each language is one file in `src/locales/`. The app finds the files by itself, so adding a language needs no code change.
+Each language is one file in `legacy/src/locales/`. The app finds the files by itself, so adding a language needs no code change.
 
 | Language | File |
 |---|---|
@@ -13,12 +13,13 @@ Each language is one file in `src/locales/`. The app finds the files by itself, 
 With Node.js 22 or newer, from the project folder:
 
 ```bash
+cd legacy
 npm run locale:new -- de Deutsch
 ```
 
-This creates `src/locales/de.json` with the English text. Translate the values and open a pull request.
+This creates `legacy/src/locales/de.json` with the English text. Translate the values and open a pull request.
 
-Without Node.js: on GitHub, copy `src/locales/en.json` to a new file named after the [language code](https://en.wikipedia.org/wiki/IETF_language_tag), such as `de.json` or `pt-BR.json`. The check runs on the pull request.
+Without Node.js: on GitHub, copy `legacy/src/locales/en.json` to a new file named after the [language code](https://en.wikipedia.org/wiki/IETF_language_tag), such as `de.json` or `pt-BR.json`. The check runs on the pull request.
 
 ## Rules
 
@@ -28,6 +29,8 @@ Without Node.js: on GitHub, copy `src/locales/en.json` to a new file named after
 - You can leave a key out. The app shows the English text for it.
 
 ## Check your work
+
+In the `legacy/` folder:
 
 ```bash
 npm run locale:check

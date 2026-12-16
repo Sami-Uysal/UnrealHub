@@ -72,6 +72,8 @@ Kapsamlı yerleşik editörü kullanarak `DefaultEngine.ini` gibi config dosyala
 <summary>Geliştirici talimatlarını görmek için tıklayın</summary>
 
 ```bash
+cd legacy
+
 # Bağımlılıkları yükle
 npm install
 
@@ -82,13 +84,13 @@ npm run dev
 npm run build
 ```
 
-Kurulum dosyası `release/` klasöründe oluşturulur.
+Kurulum dosyası `legacy/release/` klasöründe oluşturulur.
 
 **Kullanılan Teknolojiler:** Electron, React + TypeScript, Vite, TailwindCSS
 </details>
 
 ## Çeviri
-Yeni dil eklemek için kod yazmak gerekmez: `src/locales/` içine tek bir dosya yeter. Adımlar (İngilizce): [docs/TRANSLATING.md](docs/TRANSLATING.md). Çince çeviri GoldenDragons'a ait.
+Yeni dil eklemek için kod yazmak gerekmez: `legacy/src/locales/` içine tek bir dosya yeter. Adımlar (İngilizce): [docs/TRANSLATING.md](docs/TRANSLATING.md). Çince çeviri GoldenDragons'a ait.
 
 ## Lisans
 Bu proje açık kaynaklıdır ve tamamen ücretsizdir.
