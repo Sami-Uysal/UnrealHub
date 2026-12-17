@@ -27,6 +27,12 @@ fn main() {
             .set_icon("assets/icon.ico")
             .set("ProductName", "UnrealHub")
             .set("FileDescription", "UnrealHub")
+            .set("CompanyName", "Sami Uysal")
+            .set(
+                "LegalCopyright",
+                "Copyright (c) 2024 Sami Uysal, MIT License",
+            )
+            .set("OriginalFilename", "UnrealHub.exe")
             .compile()
             .unwrap();
     }
