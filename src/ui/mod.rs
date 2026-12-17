@@ -14,6 +14,7 @@ mod state;
 mod tests;
 mod theme;
 mod thumbs;
+mod updates;
 mod widgets;
 
 pub use desktop::{attach_console, run};
@@ -30,6 +31,7 @@ use crate::{
     paths,
     projects::{cached_size, folder_size, measure_size},
     store::{CONFIG, Store},
+    update,
 };
 use eframe::egui::{
     self, Align, Align2, Area, Color32, Context, CursorIcon, Frame, Id, Key, Layout, Margin,
@@ -159,6 +161,7 @@ struct App {
     history: history::View,
     config: config::View,
     market: market::Market,
+    updates: updates::View,
     view: projects::View,
     engine: Option<PathBuf>,
     focus_search: bool,
@@ -215,6 +218,7 @@ impl App {
             history: history::View::default(),
             config: config::View::default(),
             market: market::Market::default(),
+            updates: updates::View::default(),
             view: projects::View::default(),
             engine: None,
             focus_search: false,
@@ -592,6 +596,12 @@ impl App {
         }
         let busy = self.market.working() || self.tasks.iter().any(Task::must_finish);
         if self.quitting && !busy {
+            if let Some(file) = self.updates.install.take()
+                && let Err(error) = update::install(&file)
+            {
+                self.quitting = false;
+                return self.fail(&error);
+            }
             self.writer.finish();
             self.ctx.send_viewport_cmd(ViewportCommand::Visible(false));
             self.ctx.send_viewport_cmd(ViewportCommand::Close);

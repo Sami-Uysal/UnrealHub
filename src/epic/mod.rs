@@ -1,6 +1,6 @@
 mod auth;
 mod download;
-mod http;
+pub(crate) mod http;
 mod install;
 mod library;
 mod manifest;
@@ -15,7 +15,7 @@ pub use manifest::{Chunk, File, Guid, Hash, Manifest, Part};
 
 use crate::{Code, Error, files::is_file_name, store::Store};
 use auth::Session;
-use http::Http;
+use http::{EPIC, Http};
 use std::sync::{Arc, Mutex};
 
 pub struct Endpoints {
@@ -64,7 +64,7 @@ pub struct Epic {
 impl Epic {
     pub fn new(store: Arc<Store>, endpoints: Endpoints) -> Self {
         let epic = Self {
-            http: Http::new(endpoints.local.clone()),
+            http: Http::new(&EPIC, endpoints.local.clone()),
             store,
             endpoints,
             session: Mutex::default(),

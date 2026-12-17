@@ -21,7 +21,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
 };
 
-const CARD_MIN: f32 = 220.0;
+const CARD_MIN: [f32; 3] = [170.0, 220.0, 300.0];
 pub const CARD_TEXT: f32 = 69.0;
 const ROW: f32 = 68.0;
 const HEADING: f32 = 40.0;
@@ -552,7 +552,8 @@ pub fn cards<'a>(
 ) {
     let gap = theme::CARD_GAP;
     let width = ui.available_width() - SCROLL;
-    let columns = ((width + gap) / (CARD_MIN + gap)).floor().max(1.0);
+    let smallest = CARD_MIN[usize::from(app.settings.card_size.min(2))];
+    let columns = ((width + gap) / (smallest + gap)).floor().max(1.0);
     let card_width = (width - gap * (columns - 1.0)) / columns;
     let height = (card_width * 131.0 / 240.0).round() + CARD_TEXT;
     let lines = lines(columns as usize);

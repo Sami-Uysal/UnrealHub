@@ -12,30 +12,38 @@ use ureq::{
     http::{Request as HttpRequest, Response, Uri},
 };
 
-const DOMAINS: [&str; 4] = [
-    "epicgames.com",
-    "fab.com",
-    "epicgamescdn.com",
-    "unrealengine.com",
-];
-const EPIC_HOSTS: [&str; 2] = [
-    "epicgames-download1.akamaized.net",
-    "egdownload.fastly-edge.com",
-];
+pub struct Allowed {
+    pub domains: &'static [&'static str],
+    pub hosts: &'static [&'static str],
+}
+
+pub const EPIC: Allowed = Allowed {
+    domains: &[
+        "epicgames.com",
+        "fab.com",
+        "epicgamescdn.com",
+        "unrealengine.com",
+    ],
+    hosts: &[
+        "epicgames-download1.akamaized.net",
+        "egdownload.fastly-edge.com",
+    ],
+};
 const REPLY_LIMIT: u64 = 64 << 20;
 const REDIRECTS: usize = 3;
 const API_ATTEMPTS: u32 = 3;
 pub(super) const POLL: Duration = Duration::from_millis(50);
 
 #[derive(Clone)]
-pub(super) struct Http {
+pub struct Http {
+    allowed: &'static Allowed,
     agent: Agent,
     local: Option<String>,
     delay: Duration,
 }
 
 #[derive(Clone)]
-pub(super) struct Request {
+pub struct Request {
     pub method: &'static str,
     pub url: String,
     pub label: &'static str,
@@ -63,7 +71,7 @@ impl Request {
     }
 }
 
-pub(super) struct Reply {
+pub struct Reply {
     pub status: u16,
     pub body: Vec<u8>,
     host: String,
@@ -107,7 +115,7 @@ impl Reply {
 }
 
 impl Http {
-    pub fn new(local: Option<String>) -> Self {
+    pub fn new(allowed: &'static Allowed, local: Option<String>) -> Self {
         let agent = Agent::config_builder()
             .https_only(local.is_none())
             .http_status_as_error(false)
@@ -123,6 +131,7 @@ impl Http {
             .new_agent();
         let delay = Duration::from_millis(if local.is_some() { 5 } else { 500 });
         Self {
+            allowed,
             agent,
             local,
             delay,
@@ -243,14 +252,14 @@ impl Http {
             Some(base) => origin(url) == base,
             None => {
                 let authority = uri.authority().map_or("", |authority| authority.as_str());
-                let epic = DOMAINS.iter().any(|domain| {
+                let inside = self.allowed.domains.iter().any(|domain| {
                     host.strip_suffix(domain)
                         .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
                 });
                 uri.scheme_str() == Some("https")
                     && !authority.contains('@')
                     && uri.port_u16().is_none_or(|port| port == 443)
-                    && (epic || EPIC_HOSTS.contains(&&*host))
+                    && (inside || self.allowed.hosts.contains(&&*host))
             }
         };
         if allowed {
@@ -279,7 +288,7 @@ fn describe(error: &ureq::Error) -> String {
     }
 }
 
-pub(super) fn detached<T: Send + 'static>(
+pub fn detached<T: Send + 'static>(
     control: &Control,
     work: impl FnOnce() -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
@@ -337,7 +346,7 @@ mod tests {
 
     #[test]
     fn allows_only_epic_addresses() {
-        let http = Http::new(None);
+        let http = Http::new(&EPIC, None);
         for url in [
             "https://www.fab.com/e/x",
             "https://fab.com/",
@@ -364,7 +373,7 @@ mod tests {
             let error = http.allowed(url).unwrap_err();
             assert_eq!(error.code, Code::HostRefused, "{url}");
         }
-        let local = Http::new(Some("http://127.0.0.1:81".into()));
+        let local = Http::new(&EPIC, Some("http://127.0.0.1:81".into()));
         assert!(local.allowed("http://127.0.0.1:81/a").is_ok());
         assert!(local.allowed("http://127.0.0.1:812/a").is_err());
         assert!(local.allowed("https://www.fab.com/").is_err());
@@ -379,7 +388,7 @@ mod tests {
     #[test]
     #[ignore = "contacts Epic and Fab without an account"]
     fn public_addresses_answer() {
-        let http = Http::new(None);
+        let http = Http::new(&EPIC, None);
         let url = "https://www.fab.com/i/listings/search?count=1";
         let reply = http.send(&Request::get("search", url.into())).unwrap();
         assert!(reply.json().unwrap()["results"].is_array());

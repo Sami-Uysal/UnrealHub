@@ -60,6 +60,7 @@ codes! {
     DownloadIncomplete,
     DiskFull,
     PackageUnsupported,
+    UpdateRefused,
     Cancelled,
     JobFailed,
 }

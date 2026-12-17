@@ -1699,6 +1699,109 @@ fn a_damaged_data_file_is_set_aside() {
     assert!(real.store().read(&FAVORITES).unwrap().is_empty());
 }
 
+fn update_server() -> mock::Server {
+    let port = Arc::new(Mutex::new(0));
+    let own = port.clone();
+    let server = mock::Server::start(move |call| {
+        if call.path == "/setup" {
+            return mock::Answer(200, b"not a program".into(), Vec::new());
+        }
+        let url = format!("http://127.0.0.1:{}/setup", own.lock().unwrap());
+        mock::Answer::json(serde_json::json!([{
+            "tag_name": "v2.1.0",
+            "body": "## Changes\n\n- **Faster** scan",
+            "assets": [{
+                "name": "UnrealHub-Setup-2.1.0.exe",
+                "size": 13,
+                "digest": "sha256:677c93aa613cf4ca6ad3b1083a7bbec27e691668a5eecb02e08a93ff55049589",
+                "browser_download_url": url,
+            }],
+        }]))
+    });
+    *port.lock().unwrap() = server.port;
+    server
+}
+
+#[test]
+fn an_update_is_downloaded_only_after_approval() {
+    let server = update_server();
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    let updates = &mut real.test.state_mut().updates;
+    updates.source = crate::update::Updates::local(server.port, "2.0.0");
+    updates.installed = true;
+    real.test.state_mut().check_daily();
+    wait(&mut real.test, "check", |app| app.tasks.is_empty());
+    assert!(real.test.state().dialog.is_none());
+    real.test.get_by_label("UnrealHub 2.1.0 is available.");
+    real.test.state_mut().check_daily();
+    real.test.run_steps(3);
+    assert_eq!(server.count("/releases"), 1);
+
+    real.click("Show update");
+    let asked = |test: &Test| {
+        test.query_by_label_contains("Changes\n- Faster scan")
+            .is_some()
+    };
+    assert!(asked(&real.test));
+    real.click("Cancel");
+    assert_eq!(server.count("/setup"), 0);
+
+    real.click("Settings");
+    real.test.get_by_role_and_label(Kind::Tab, "About").click();
+    real.test.run_steps(30);
+    real.click("Show update");
+    assert!(asked(&real.test));
+    real.click("Download");
+    wait(&mut real.test, "download", |app| {
+        app.tasks.is_empty() && app.dialog.is_some()
+    });
+    assert_eq!(server.count("/setup"), 1);
+    real.test
+        .get_all_by_role_and_label(Kind::Button, "Restart and install")
+        .last()
+        .unwrap()
+        .click();
+    real.test.run_steps(5);
+    assert!(!real.test.state().quitting);
+    real.test.get_by_label("It could not be opened.");
+}
+
+#[test]
+fn a_portable_copy_only_links_to_the_release() {
+    let server = update_server();
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    let updates = &mut real.test.state_mut().updates;
+    updates.source = crate::update::Updates::local(server.port, "2.0.0");
+    updates.installed = false;
+    real.test.state_mut().check_updates(true);
+    wait(&mut real.test, "check", |app| app.dialog.is_some());
+    assert!(real.test.query_by_label("Download").is_none());
+    real.test.get_by_label("Open download page");
+}
+
+#[test]
+fn card_size_changes_the_columns() {
+    let names = ["A", "B", "C", "D", "E", "F"];
+    let mut real = Real::new([1440.0, 860.0], &names);
+    let mut columns = |size| {
+        real.test
+            .state_mut()
+            .change_settings(|settings| settings.card_size = size);
+        real.test.run_steps(5);
+        let tops: Vec<_> = names
+            .iter()
+            .map(|name| {
+                let label = format!("{name}, UE 5.7");
+                real.test.get_by_label(&label).rect().top() as i32
+            })
+            .collect();
+        let first = tops.iter().min().unwrap();
+        tops.iter().filter(|top| *top == first).count()
+    };
+    let (small, medium, large) = (columns(0), columns(1), columns(2));
+    assert!(small > medium && medium > large, "{small} {medium} {large}");
+}
+
 #[test]
 fn checking_a_task_moves_the_card() {
     let mut real = Real::new([1440.0, 860.0], &["Alpha"]);

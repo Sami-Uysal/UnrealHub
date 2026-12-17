@@ -49,6 +49,7 @@ pub fn run(store: Store) -> Result<(), String> {
             custom_frame,
         };
         let mut app = App::new(ctx, store, prelude, environment);
+        app.check_daily();
         app.tray = Tray::new(ctx, &app.text);
         app.first_frame = env::var_os("UNREAL_HUB_TIMING").map(PathBuf::from);
         instance.show_when_asked(ctx.clone());

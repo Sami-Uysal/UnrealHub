@@ -41,6 +41,8 @@ pub struct Settings {
     pub sort: Sort,
     pub git: bool,
     pub hidden_menu: Vec<String>,
+    pub card_size: u8,
+    pub last_update_check: f64,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
@@ -56,6 +58,8 @@ impl Default for Settings {
             sort: Sort::Date,
             git: true,
             hidden_menu: Vec::new(),
+            card_size: 1,
+            last_update_check: 0.0,
             extra: serde_json::Map::new(),
         }
     }

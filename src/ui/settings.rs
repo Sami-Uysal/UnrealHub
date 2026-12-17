@@ -5,7 +5,9 @@ use super::{
     page,
     projects::{plural, under},
     scroll,
+    state::Settings,
     theme::{self, ACCENTS, Weight, font},
+    updates,
     widgets::{
         Kind, button, card_frame, choice, combo, focus_ring, icon_at, icon_button, label,
         separator, text_at, toggle,
@@ -125,7 +127,7 @@ fn title(ui: &mut Ui, name: &str, description: &str) {
     }
 }
 
-fn row(ui: &mut Ui, name: &str, description: &str, control: impl FnOnce(&mut Ui)) {
+pub fn row(ui: &mut Ui, name: &str, description: &str, control: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.set_width((ui.available_width() - 276.0).max(140.0));
@@ -188,25 +190,21 @@ fn appearance(app: &mut App, ui: &mut Ui) {
         }
     });
     separator(ui, 16.0);
-    let name = text.t("settings.fontSize");
-    row(ui, name, text.t("settings.fontSizeDesc"), |ui| {
-        let sizes = [
-            "settings.sizes.normal",
-            "settings.sizes.large",
-            "settings.sizes.xlarge",
-        ];
-        let current = usize::from(app.settings.font_size.min(2));
-        let combo = combo(ui, name, text.t(sizes[current]), 240.0);
-        Popup::menu(&combo).align(RectAlign::BOTTOM_END).show(|ui| {
-            ui.set_width(228.0);
-            for (index, key) in sizes.into_iter().enumerate() {
-                if choice(ui, index == current, text.t(key)) {
-                    app.change_settings(|settings| settings.font_size = index as u8);
-                    ui.close();
-                }
-            }
-        });
-    });
+    let name = ["settings.fontSize", "settings.fontSizeDesc"];
+    let sizes = [
+        "settings.sizes.normal",
+        "settings.sizes.large",
+        "settings.sizes.xlarge",
+    ];
+    size_row(app, ui, name, sizes, |settings| &mut settings.font_size);
+    separator(ui, 16.0);
+    let name = ["settings.cardSize", "settings.cardSizeDesc"];
+    let sizes = [
+        "settings.sizes.small",
+        "settings.sizes.medium",
+        "settings.sizes.large",
+    ];
+    size_row(app, ui, name, sizes, |settings| &mut settings.card_size);
     separator(ui, 16.0);
     let name = text.t("settings.reduceAnimations");
     row(ui, name, text.t("settings.reduceAnimationsDesc"), |ui| {
@@ -214,6 +212,30 @@ fn appearance(app: &mut App, ui: &mut Ui) {
         if toggle(ui, &mut on, name).changed() {
             app.change_settings(|settings| settings.reduce_motion = on);
         }
+    });
+}
+
+fn size_row(
+    app: &mut App,
+    ui: &mut Ui,
+    [name, description]: [&str; 2],
+    sizes: [&str; 3],
+    value: fn(&mut Settings) -> &mut u8,
+) {
+    let text = app.text.clone();
+    let name = text.t(name);
+    row(ui, name, text.t(description), |ui| {
+        let current = usize::from((*value(&mut app.settings)).min(2));
+        let combo = combo(ui, name, text.t(sizes[current]), 240.0);
+        Popup::menu(&combo).align(RectAlign::BOTTOM_END).show(|ui| {
+            ui.set_width(228.0);
+            for (index, key) in sizes.into_iter().enumerate() {
+                if choice(ui, index == current, text.t(key)) {
+                    app.change_settings(|settings| *value(settings) = index as u8);
+                    ui.close();
+                }
+            }
+        });
     });
 }
 
@@ -402,4 +424,6 @@ fn about(app: &mut App, ui: &mut Ui) {
             app.quietly(|store| launch::open(store.dir()));
         }
     });
+    separator(ui, 16.0);
+    updates::show(app, ui);
 }

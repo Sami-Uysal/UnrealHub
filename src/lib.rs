@@ -16,6 +16,7 @@ mod recycle;
 pub mod store;
 pub mod text;
 pub mod ui;
+pub mod update;
 mod uproject;
 
 pub use error::{Code, Error};
