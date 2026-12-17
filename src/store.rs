@@ -24,7 +24,7 @@ pub struct File<T> {
 }
 
 impl<T> File<T> {
-    const fn new(name: &'static str) -> Self {
+    pub(crate) const fn new(name: &'static str) -> Self {
         Self {
             name,
             kind: PhantomData,

@@ -217,6 +217,22 @@ pub fn project_size(project: &Path, control: &Control) -> Result<u64, Error> {
     Ok(Tree::read(&project.dir, &[], control)?.size)
 }
 
+pub fn folder_size(folder: &Path, control: &Control) -> Result<u64, Error> {
+    let mut size = 0;
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(path) = pending.pop() {
+        control.check()?;
+        for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+            match entry.metadata() {
+                Ok(item) if item.is_dir() => pending.push(entry.path()),
+                Ok(item) if item.is_file() => size += item.len(),
+                _ => {}
+            }
+        }
+    }
+    Ok(size)
+}
+
 pub fn cached_size(store: &Store, project: &str) -> Result<Option<u64>, Error> {
     let sizes = store.read(&SIZES)?;
     Ok(store::find(&sizes, project)

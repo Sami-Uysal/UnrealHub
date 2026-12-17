@@ -7,7 +7,7 @@ use crate::{
     store::{self, LaunchProfile, ProjectOverride, Store, StoredProject},
     text,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{HashMap, HashSet},
@@ -18,24 +18,33 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(untagged)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged, from = "String")]
 pub enum Thumbnail {
     File(PathBuf),
     Data(String),
+}
+
+impl From<String> for Thumbnail {
+    fn from(value: String) -> Self {
+        if value.starts_with("data:") {
+            Self::Data(value)
+        } else {
+            Self::File(value.into())
+        }
+    }
 }
 
 impl Thumbnail {
     fn parse(value: &str) -> Self {
         match value.strip_prefix("local-file://") {
             Some(encoded) => Self::File(paths::absolute(percent_decode(encoded))),
-            None if value.starts_with("data:") => Self::Data(value.to_string()),
-            None => Self::File(value.into()),
+            None => value.to_string().into(),
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
     pub path: PathBuf,

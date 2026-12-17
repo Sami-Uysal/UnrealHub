@@ -1,6 +1,6 @@
 use super::{Locations, Read, Reporter, Source, SourceStatus, Version, walk::walk};
 use crate::{Code, Error, paths, text};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -10,7 +10,7 @@ use std::{
     sync::Mutex,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum EngineKind {
     Installed,
@@ -49,7 +49,7 @@ impl Build {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Engine {
     pub path: PathBuf,
