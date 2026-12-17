@@ -162,6 +162,17 @@ mod tests {
     }
 
     #[test]
+    fn every_error_code_has_a_message() {
+        for (code, text) in LOCALES {
+            let strings = parse(text);
+            for error in crate::Code::ALL {
+                assert!(strings.contains_key(&error.key()), "{code}: {error:?}");
+            }
+        }
+        assert_eq!(crate::Code::GitLfsMissing.key(), "errors.gitLfsMissing");
+    }
+
+    #[test]
     fn looks_up_with_english_fallback() {
         let mut i18n = I18n::new("tr-TR");
         assert_eq!(i18n.code(), "tr");

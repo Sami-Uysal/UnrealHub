@@ -9,10 +9,15 @@ publish = false
 include = ["/src", "/locales", "/build.rs", "/LICENSE", "/README.md"]
 
 [dependencies]
+base64 = "0.23"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Foundation"] }
+windows-core = "0.101"
 winreg = "0.56"
 
 [dev-dependencies]

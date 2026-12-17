@@ -1,8 +1,21 @@
+pub mod backup;
 pub mod detect;
 pub mod error;
+mod files;
+pub mod git;
 pub mod i18n;
+pub mod ini;
+pub mod jobs;
+pub mod launch;
+pub mod library;
 pub mod paths;
+pub mod plugins;
+pub mod projects;
+mod recycle;
 pub mod store;
 pub mod text;
+mod uproject;
 
 pub use error::{Code, Error};
+pub use files::ProjectDir;
+pub use uproject::PluginReference;

@@ -1,11 +1,25 @@
 use serde::Serialize;
-use std::{env, path::PathBuf, process::ExitCode, time::Instant};
+use serde_json::{Value, json};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::ExitCode,
+    time::Instant,
+};
 use unreal_hub::{
+    Error, ProjectDir,
     detect::{Locations, ProjectInput, Reporter, scan_engines, scan_projects},
+    git,
+    ini::ConfigFile,
+    jobs::Control,
+    plugins::{engine_plugins, plugin_references, project_plugins},
+    projects,
     store::{CONFIG, Store},
 };
 
-const USAGE: &str = "usage: unreal-hub scan engines|projects [--data-dir DIR]";
+const USAGE: &str = "usage: unreal-hub scan engines|projects [--data-dir DIR]
+       unreal-hub engine plugins DIR
+       unreal-hub project size|stats|plugins|configs|git|log FILE.uproject";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,8 +67,33 @@ fn run(mut arguments: Vec<String>) -> Result<String, String> {
             let scan = scan_projects(&Locations::system(), &input, &Reporter::silent());
             print(started, scan)
         }
+        ["engine", "plugins", engine] => {
+            let (plugins, errors) = engine_plugins(Path::new(engine), &Reporter::silent());
+            print(started, json!({"plugins": plugins, "errors": errors}))
+        }
+        ["project", what, project] => {
+            let value = inspect(what, Path::new(project)).map_err(|error| error.to_string())?;
+            print(started, json!({*what: value.ok_or(USAGE)?}))
+        }
         _ => Err(USAGE.into()),
     }
+}
+
+fn inspect(what: &str, project: &Path) -> Result<Option<Value>, Error> {
+    let control = Control::default();
+    Ok(Some(match what {
+        "size" => json!(projects::project_size(project, &control)?),
+        "stats" => json!(projects::project_stats(project, &control)?),
+        "git" => json!(git::status(project)?),
+        "log" => json!(git::history(project, 0, 50)?),
+        "configs" => json!(ConfigFile::list(&ProjectDir::open(project)?)?),
+        "plugins" => {
+            let references = plugin_references(project)?;
+            let (plugins, errors) = project_plugins(project, &Reporter::silent());
+            json!({"references": references, "installed": plugins, "errors": errors})
+        }
+        _ => return Ok(None),
+    }))
 }
 
 fn print(started: Instant, scan: impl Serialize) -> Result<String, String> {

@@ -19,6 +19,13 @@ Plan: `docs/plans/2026-12-16-rust-redesign.md`. Durum: `docs/STATUS.md`.
 
 ## Kontroller
 
+Rust uygulaması, kökte çalıştırılır:
+
+- `cargo fmt --check`
+- `cargo clippy --all-targets -- -D warnings`
+- `cargo test`
+- Yalnız geri dönüşüm kutusu koduna (`src/recycle.rs`) dokunulduysa: `cargo test --test actions -- --ignored`. Kutuya küçük bir deneme klasörü bırakır.
+
 Eski uygulama, `legacy/` içinde çalıştırılır:
 
 - `npx tsc --noEmit`

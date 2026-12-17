@@ -224,13 +224,13 @@ pub fn scan_projects(
     }
 }
 
-fn modified(path: &Path) -> Option<f64> {
+pub(crate) fn modified(path: &Path) -> Option<f64> {
     let metadata = fs::metadata(path).ok().filter(|item| item.is_file())?;
     let time = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     Some(time.as_secs_f64() * 1000.0)
 }
 
-fn association(path: &Path) -> Option<String> {
+pub(crate) fn association(path: &Path) -> Option<String> {
     let project: Value = serde_json::from_str(&text::read(path).ok()?).ok()?;
     project["EngineAssociation"]
         .as_str()

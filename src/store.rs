@@ -1,19 +1,17 @@
 use crate::{
     error::{Code, Error},
+    files::{overwrite, replace},
     paths, text,
 };
 use serde::{Deserialize, Serialize, Serializer, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use std::{
     collections::BTreeMap,
-    fs,
-    io::{self, Write},
+    fs, io,
     marker::PhantomData,
     path::{Path, PathBuf},
-    process,
     sync::{Mutex, MutexGuard},
-    thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 pub const BACKUP_DIR: &str = "backup-before-2.0";
@@ -313,15 +311,7 @@ impl Store {
         fs::create_dir_all(&self.dir).map_err(failed)?;
         self.backup()
             .map_err(|error| Error::new(Code::StoreBackup, self.dir.join(BACKUP_DIR), error))?;
-        let temporary = self
-            .dir
-            .join(format!("{}.{}.tmp", file.name, process::id()));
-        write_synced(&temporary, &bytes)
-            .and_then(|()| replace(&temporary, &target))
-            .map_err(|error| {
-                let _ = fs::remove_file(&temporary);
-                failed(error)
-            })
+        overwrite(&target, &bytes).map_err(failed)
     }
 
     fn backup(&self) -> io::Result<()> {
@@ -357,37 +347,34 @@ fn js_number<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Erro
     }
 }
 
-fn add_path(list: &mut Vec<String>, path: &str) {
+pub fn find<'a, V>(map: &'a BTreeMap<String, V>, project: &str) -> Option<&'a V> {
+    map.get(project).or_else(|| {
+        let key = paths::key(project);
+        map.iter()
+            .find(|(path, _)| paths::key(path) == key)
+            .map(|(_, value)| value)
+    })
+}
+
+pub(crate) fn slot<'a, V: Default>(map: &'a mut BTreeMap<String, V>, project: &str) -> &'a mut V {
+    let key = paths::key(project);
+    let known = if map.contains_key(project) {
+        None
+    } else {
+        map.keys().find(|path| paths::key(path) == key).cloned()
+    };
+    map.entry(known.unwrap_or_else(|| project.to_string()))
+        .or_default()
+}
+
+pub(crate) fn add_path(list: &mut Vec<String>, path: &str) {
     let key = paths::key(path);
     if !list.iter().any(|item| paths::key(item) == key) {
         list.push(path.to_string());
     }
 }
 
-fn remove_path(list: &mut Vec<String>, path: &str) {
+pub(crate) fn remove_path(list: &mut Vec<String>, path: &str) {
     let key = paths::key(path);
     list.retain(|item| paths::key(item) != key);
-}
-
-fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = fs::File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
-fn replace(from: &Path, to: &Path) -> io::Result<()> {
-    const SHARING_VIOLATION: i32 = 32;
-    for _ in 0..10 {
-        match fs::rename(from, to) {
-            Err(error)
-                if cfg!(windows)
-                    && (error.kind() == io::ErrorKind::PermissionDenied
-                        || error.raw_os_error() == Some(SHARING_VIOLATION)) =>
-            {
-                thread::sleep(Duration::from_millis(20));
-            }
-            result => return result,
-        }
-    }
-    fs::rename(from, to)
 }

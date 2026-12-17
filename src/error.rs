@@ -4,9 +4,21 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Code {
+macro_rules! codes {
+    ($($code:ident),* $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+        #[serde(rename_all = "kebab-case")]
+        pub enum Code {
+            $($code),*
+        }
+
+        impl Code {
+            pub const ALL: &[Self] = &[$(Self::$code),*];
+        }
+    };
+}
+
+codes! {
     StoreRead,
     StoreCorrupt,
     StoreWrite,
@@ -15,6 +27,35 @@ pub enum Code {
     SourceCorrupt,
     ScanDirectory,
     ScanFailed,
+    NotProject,
+    UnsafePath,
+    AlreadyExists,
+    InvalidName,
+    InvalidValue,
+    FileRead,
+    FileWrite,
+    FileCorrupt,
+    FileChanged,
+    EngineMissing,
+    EngineUnregistered,
+    LaunchFailed,
+    RecycleFailed,
+    BackupFailed,
+    GitMissing,
+    GitLfsMissing,
+    GitNotRepository,
+    GitNoChanges,
+    GitBusy,
+    GitFailed,
+    Cancelled,
+    JobFailed,
+}
+
+impl Code {
+    pub fn key(self) -> String {
+        let name = format!("{self:?}");
+        format!("errors.{}{}", name[..1].to_lowercase(), &name[1..])
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

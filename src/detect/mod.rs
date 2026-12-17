@@ -4,12 +4,13 @@ mod locations;
 mod projects;
 mod scan;
 mod version;
-mod walk;
+pub(crate) mod walk;
 
 pub use engines::{Engine, EngineKind, EngineScan, Resolver, find_editor, scan_engines};
 pub use fab::{FabDownload, fab_downloads};
 pub use locations::{Locations, Read, Registry};
 pub use projects::{Project, ProjectInput, ProjectScan, Thumbnail, scan_projects};
+pub(crate) use projects::{association, modified};
 pub use scan::{Cancel, Event, Reporter, Scanner, Snapshot};
 pub use version::{Version, compare_versions, version_group};
 
