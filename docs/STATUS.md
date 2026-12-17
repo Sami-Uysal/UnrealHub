@@ -11,18 +11,45 @@ Son güncelleme: 2026-12-17
 - Faz 1: Seçenek 3 (kartlar ve ayrıntı paneli) seçildi, yedi ekran çizildi.
 - Faz 2, birinci bölüm bitti: kökte `unreal-hub` 2.0.0-alpha.1 crate'i; `store` (veri dosyaları), `detect` (motor ve proje algılama), `i18n`.
 - Faz 2, ikinci bölüm bitti: proje işlemleri, git, INI, eklentiler, not ve kanban, yedek. Arayüz yok.
-- Faz 2b çekirdeği yazıldı: Epic girişi, Fab kütüphanesi, manifest, indirme, projeye kurma. Yalnız sahte sunucuyla denendi; girişli deneme kullanıcıda, adımlar `docs/EPIC-TEST.md` içinde. Sırada arayüz.
+- Faz 2b çekirdeği yazıldı: Epic girişi, Fab kütüphanesi, manifest, indirme, projeye kurma. Yalnız sahte sunucuyla denendi; girişli deneme kullanıcıda, adımlar `docs/EPIC-TEST.md` içinde.
+- Faz 3, birinci bölüm bitti: pencere, Projeler, Motorlar, Ayarlar, tepsi. Sırada görev panosu, git geçmişi, INI ve eklenti ekranı, mağaza; ardından kurulum, güncelleme ve CI.
 - Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `cargo test locale`. CI (`check.yml`) şimdilik yalnız `legacy/` dosyalarını denetler.
 
 ## Rust çekirdeği
 
-- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (72 test). `-- --ignored` ile ayrıca çalışan 4 test: geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
+- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (89 test). `-- --ignored` ile ayrıca çalışan 5 test: ekranları PNG'ye çizen `render_screens`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
 - Penceresiz deneme, yalnız okur: `unreal-hub scan engines|projects [--data-dir KLASÖR]`, `unreal-hub engine plugins KLASÖR`, `unreal-hub project size|stats|plugins|configs|git|log DOSYA.uproject`.
 - Bu makinede release derlemesiyle süre (10 tekrar, dosya önbelleği sıcak): motorlar 3-7 ms (3 motor), projeler 9-17 ms (6 proje). İlk çalıştırmada 29 ms ve 70 ms.
 - İlk yazmadan önce JSON dosyaları `backup-before-2.0/` klasörüne bir kez kopyalanır. `epic_token.json` düz metin token içerdiği için kopyalanmaz.
 - Bozuk dosyaya yazılmaz, `store-corrupt` kodu döner; `set_aside_corrupt` dosyayı yeniden adlandırıp yolu açar.
-- Gizlenen projeler iki dosyaya da yazılır. Eski gizlenenlerin `excluded.json` dosyasına geçmesi için açılışta `sync_hidden`, bulunan motorların eklentiye görünmesi için tarama sonrası `remember_engines` çağrılmalı (arayüz adımında).
+- Gizlenen projeler iki dosyaya da yazılır. Eski gizlenenlerin `excluded.json` dosyasına geçmesi için arayüz açılışta `sync_hidden`, bulunan motorların eklentiye görünmesi için tarama sonrası `remember_engines` çağırır.
 - Denenmedi: gerçek `LauncherInstalled.dat` ve `.item` dosyaları (bu makinede yok), GUID ile kayıtlı kaynak derleme, Linux ve macOS.
+
+### Arayüz
+
+`unreal-hub [--data-dir KLASÖR]` argümansız çalışınca pencereyi açar. Kod `src/ui/` içinde:
+
+| Dosya | İçerik |
+| --- | --- |
+| `mod.rs` | `App`, sol menü, sağ panel, kısayollar, süren işler ve bildirimler, pencere düğmeleri |
+| `projects.rs`, `detail.rs`, `dialogs.rs` | Proje listesi ve süzgeçler; ayrıntı paneli ve sağ tık menüsü; onay ve düzenleme kutuları |
+| `engines.rs`, `settings.rs` | Motorlar, Ayarlar |
+| `state.rs`, `thumbs.rs` | Dosya okuma ve yazma iş parçacığı, tarama önbelleği, ayarlar; kapakları arka planda açan sınırlı önbellek |
+| `desktop.rs` | Pencereyi açma, dosya seçme, tek kopya, tepsi |
+| `theme.rs`, `widgets.rs`, `format.rs` | Renk ve yazı tipleri, ortak öğeler, tarih ve boyut yazımı |
+| `tests.rs` | `egui_kittest` testleri ve `render_screens` |
+
+- Yeni ekran: `Screen` içine seçenek, `Screen::MENU` içine satır, `show` ve `count` içine kol, yeni dosya. Projeye bağlı işlem: `detail::MENU` içine satır. Henüz yazılmamış ekranlar menüde görünmez.
+- PNG çizimi, pencere açmadan: `cargo test --lib -- --ignored render_screens`. Klasör `UNREAL_HUB_SCREENS` ile değişir, varsayılan `docs/screens`. Bütün durumlar yaklaşık 60 dosyadır; repoda yalnız başlıcaları durur.
+- Veri klasörüne eklenen dosyalar: `scan-cache.json` (son tarama), `ui-settings.json` (görünüm, sıralama, sağ tık menüsü), `ui-window.ron` (pencere yeri). Eski uygulama ve eklenti bunları okumaz.
+- Simgeler Phosphor (MIT), yazı tipi Inter (OFL, lisansı `assets/` içinde). Çince için sistem yazı tipi kullanılır.
+- Pencere kapatılınca uygulama tepside kalır. Tepsiden çıkış süren işleri iptal eder ve bitmelerini bekler.
+
+Release ölçümü (gizli masaüstü, 300 uydurma proje, 6 açılış): önbellekle ilk kare 175-236 ms, önbelleksiz 274 ms; boşta ve tepsideyken işlemci 0 ms; bellek 94 MB (özel 83 MB); exe 15,6 MB. Hedefler 300 ms, boşta çizim yok, 100 MB. İlk kare süresi, süreç başlangıcından ilk karenin hazırlanmasına kadardır. Ölçüm için `UNREAL_HUB_TIMING=<dosya>`.
+
+Gerçek pencerede doğrulananlar: erişilebilirlik ağacı, tepsiye kapanma, ikinci açılışın ilk pencereyi göstermesi, tepsiden çıkış, pencere yerinin yazılması.
+
+Denenmedi: pencerenin ekrandaki görüntüsü (gizli masaüstü OpenGL içeriğini yakalayamıyor; görünüş yalnız PNG ile denetlendi), tepsi simgesinin görünüşü, dosya seçme pencereleri, sürükleyip bırakma, kenardan boyutlandırma, ekran okuyucu, Windows dışı sistemler.
 
 ### Proje işlemleri
 
@@ -51,10 +78,8 @@ Seçilen davranışlar:
 
 Gerçek projelerde yalnız okuyan ölçüm (release): 12 GB projenin boyutu 0,13 sn, 1,8 GB projeninki 0,25 sn, istatistik 25 ms. UE 5.8'in 894 eklentisi ilk taramada 8,4 sn, dosya önbelleği sıcakken 0,13 sn; sonuçlar tarama sürerken gelir. Git geçmişi 65 ms; git durumu bir projede 0,13 sn, büyük olanda 3,6 sn (sürenin tamamı `git status`).
 
-Arayüz adımına notlar:
+Arayüz kodu için notlar:
 
-- Uygulama kapanmadan önce süren işler iptal edilip `wait` ile beklenmeli; yoksa yarım geçici dosya kalabilir.
-- `dialogs.deleteProjectMessage` ve `dialogs.deleteProjectConfirm` metinleri kalıcı silme diyor; işlem geri dönüşüm kutusuna taşıyor, metin düzeltilmeli.
 - `git::status` ve `git::history` çağıranı bekletir; arayüz bunları `Job` içinde çağırmalı.
 - Boyut önbelleği `.uproject` değişmedikçe geçerli sayılır (eski davranış); yenilemek için `measure_size`.
 
