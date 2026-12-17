@@ -1,3 +1,5 @@
+mod epic_cli;
+
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -19,7 +21,12 @@ use unreal_hub::{
 
 const USAGE: &str = "usage: unreal-hub scan engines|projects [--data-dir DIR]
        unreal-hub engine plugins DIR
-       unreal-hub project size|stats|plugins|configs|git|log FILE.uproject";
+       unreal-hub project size|stats|plugins|configs|git|log FILE.uproject
+       unreal-hub epic login-url|login|status|logout [--data-dir DIR]
+       unreal-hub epic library [--refresh] [--data-dir DIR]
+       unreal-hub epic vault [DIR] [--data-dir DIR]
+       unreal-hub epic download ARTIFACT_ID [--data-dir DIR]
+       unreal-hub epic install ARTIFACT_ID FILE.uproject [--overwrite|--skip] [--any-engine] [--data-dir DIR]";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,6 +81,10 @@ fn run(mut arguments: Vec<String>) -> Result<String, String> {
         ["project", what, project] => {
             let value = inspect(what, Path::new(project)).map_err(|error| error.to_string())?;
             print(started, json!({*what: value.ok_or(USAGE)?}))
+        }
+        ["epic", command @ ..] => {
+            let value = epic_cli::run(store, command)?;
+            print(started, value.ok_or(USAGE)?)
         }
         _ => Err(USAGE.into()),
     }

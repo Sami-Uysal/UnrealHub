@@ -10,12 +10,13 @@ Son güncelleme: 2026-12-17
 - Faz 0 (Electron 1.6.2) kodu `rust-2.0` dalında commit edildi; yayın yapılmadı. `tsc`, tarama/sürüm/tepsi betikleri ve `vite build` geçiyor. Uygulama açılarak denenmedi, kurulum paketi üretilmedi.
 - Faz 1: Seçenek 3 (kartlar ve ayrıntı paneli) seçildi, yedi ekran çizildi.
 - Faz 2, birinci bölüm bitti: kökte `unreal-hub` 2.0.0-alpha.1 crate'i; `store` (veri dosyaları), `detect` (motor ve proje algılama), `i18n`.
-- Faz 2, ikinci bölüm bitti: proje işlemleri, git, INI, eklentiler, not ve kanban, yedek. Arayüz yok. Sırada Epic ve Fab (Faz 2b).
+- Faz 2, ikinci bölüm bitti: proje işlemleri, git, INI, eklentiler, not ve kanban, yedek. Arayüz yok.
+- Faz 2b çekirdeği yazıldı: Epic girişi, Fab kütüphanesi, manifest, indirme, projeye kurma. Yalnız sahte sunucuyla denendi; girişli deneme kullanıcıda, adımlar `docs/EPIC-TEST.md` içinde. Sırada arayüz.
 - Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `cargo test locale`. CI (`check.yml`) şimdilik yalnız `legacy/` dosyalarını denetler.
 
 ## Rust çekirdeği
 
-- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (45 test; geri dönüşüm kutusunu deneyen 2 test `-- --ignored` ile ayrıca çalışır).
+- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (72 test). `-- --ignored` ile ayrıca çalışan 4 test: geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
 - Penceresiz deneme, yalnız okur: `unreal-hub scan engines|projects [--data-dir KLASÖR]`, `unreal-hub engine plugins KLASÖR`, `unreal-hub project size|stats|plugins|configs|git|log DOSYA.uproject`.
 - Bu makinede release derlemesiyle süre (10 tekrar, dosya önbelleği sıcak): motorlar 3-7 ms (3 motor), projeler 9-17 ms (6 proje). İlk çalıştırmada 29 ms ve 70 ms.
 - İlk yazmadan önce JSON dosyaları `backup-before-2.0/` klasörüne bir kez kopyalanır. `epic_token.json` düz metin token içerdiği için kopyalanmaz.
@@ -59,6 +60,27 @@ Arayüz adımına notlar:
 
 Denenmedi: Unreal'i gerçekten açmak, klasörü Gezgin'de göstermek, kutuya sığmayan projede Windows'un sorusu, LFS'in `init` sonrası, Windows dışı sistemler.
 
+### Epic ve Fab
+
+Modül `src/epic/`, giriş noktası `Epic::new(Arc<Store>, Endpoints::default())`. Komutlar: `unreal-hub epic login-url|login|status|logout|library|vault|download|install`. Ağ ve dosya işleri çağıranı bekletir; arayüz `Job` içinde çağırmalı.
+
+Seçilen davranışlar:
+
+- Token `epic_token.dat` içinde DPAPI ile saklanır. Eski `epic_token.json` ancak şifreli kopya geri okunup aynı çıkınca silinir. Windows dışında token yalnız bellekte kalır (`TokenStorage::MemoryOnly`).
+- Hata, günlük ve `Debug` çıktısında token ve tam adres yoktur; yalnız sunucu adı, işlem adı, HTTP durumu ve Epic hata kodu görünür.
+- Kütüphane `fab-library.json` içinde, bir saat geçerli. Eski mağaza kaynağı hata verirse Fab sonucu yine gelir, hata `Library.errors` içinde döner.
+- Varsayılan kasa Epic'in `VaultCache` klasörüdür; `set_vault_dir` ile değişir.
+- Duraklatma ayrı bir işlem değil: iş iptal edilir, `download` yeniden çağrılınca kaldığı parçadan sürer. Vazgeçmek için iptalden sonra `discard_download`.
+- Adres imzasının süresi indirme ortasında dolarsa hata döner; yeniden `download` yeni adres alıp sürdürür.
+- Uyan motor sürümü yoksa `VersionChoice::NoMatch` döner, uygulama kendiliğinden başka sürüm seçmez.
+- Kurulum önce `<Proje>/Saved/UnrealHub/install-<zaman>` içine hazırlanır, sonra yeniden adlandırılır. Yarıda kalan kurulum sonraki `plan_install` veya `install` sırasında geri alınır. Üzerine yazılan dosyalar aynı klasörde `backup` altında kalır, kendiliğinden silinmez.
+- `Content`, `Plugins` veya `Saved` klasörü bağlantı (junction, symlink) ise kurulum reddedilir.
+- TLS: `ureq` + `rustls`, `aws-lc-rs` sağlayıcısı. `ring` sağlayıcısı rustls 0.23.48 ile kullanımdan kaldırıldı.
+
+Gerçek sunucuda görülenler: girişsiz `listings` ve `asset-formats` yanıtları, oturum uçlarının hata biçimi. Gerçek dosyada görülenler: 17 ikili manifest (sürüm 16 ve 21).
+
+Denenmedi: gerçek giriş ve token yenileme, Fab kütüphanesinin ve manifest ucunun gerçek yanıtı, gerçek parça indirme, indirme sunucularının izin listesine uyması, eski mağaza yolu, kurulan paketin Unreal'da açılması, Windows dışı sistemler (orada boş alan denetimi de yok).
+
 ### Eski IPC kanallarının karşılığı
 
 `legacy/electron/preload.ts` içindeki bütün kanallar:
@@ -70,7 +92,7 @@ Denenmedi: Unreal'i gerçekten açmak, klasörü Gezgin'de göstermek, kutuya s�
 | Karşılandı: git | `check-git-repo`, `get-git-history`, `get-git-status`, `git-auto-backup` |
 | Karşılandı: INI ve eklenti | `read-ini-file`, `write-ini-file`, `read-raw-ini-file`, `write-raw-ini-file`, `get-project-configs`, `read-uproject-plugins`, `write-uproject-plugins`, `get-engine-plugins`, `scan-engine-plugins`, `scan-project-plugins`, `show-plugin-in-explorer` |
 | Mantığı hazır, dosya seçme penceresi arayüzde | `add-engine-path`, `add-project-path`, `add-project-file`, `select-image`, `smart-backup` |
-| Epic ve Fab adımı | `get-vault-assets`, `get-installed-manifests`, `epic-auth-status`, `epic-auth-login`, `epic-auth-logout`, `epic-get-library`, `epic-get-library-cached`, `epic-get-catalog-info`, `epic-get-asset-manifest`, `epic-select-vault-dir`, `epic-cancel-download`, `epic-download-asset`, `download-asset-progress` |
+| Karşılandı: Epic ve Fab (klasör seçme penceresi arayüzde) | `get-vault-assets`, `get-installed-manifests`, `epic-auth-status`, `epic-auth-login`, `epic-auth-logout`, `epic-get-library`, `epic-get-library-cached`, `epic-get-catalog-info`, `epic-get-asset-manifest`, `epic-select-vault-dir`, `epic-cancel-download`, `epic-download-asset`, `download-asset-progress` |
 | Güncelleyici | `get-app-version`, `check-for-updates`, `download-update`, `quit-and-install`, `update-available`, `update-not-available`, `download-progress`, `update-downloaded`, `update-error` |
 | Arayüz | `window-minimize`, `window-maximize`, `window-close`, `window-quit`, `tray-set-labels` |
 | Bilerek bırakıldı | `select-project-file` (eski arayüzde kullanılmıyor); `save-project-tags` ve `save-project-notes` (bütün dosyayı ezmek yerine `set_tags` ve `set_note` tek projeyi yazar) |
@@ -85,13 +107,13 @@ Denenmedi: Unreal'i gerçekten açmak, klasörü Gezgin'de göstermek, kutuya s�
 
 ## Bilinen sorunlar
 
-1. Epic token'ı `epic_token.json` içinde düz metin duruyor (Rust sürümünde DPAPI).
+1. Epic token'ı `epic_token.json` içinde düz metin duruyor. Rust sürümü ilk açılışta DPAPI ile şifreli dosyaya taşır.
 2. Eklenti `excluded.json` okuyor, uygulama `excluded-projects.json` yazıyor; gizlenen projeler eklentide görünüyor.
 3. Eklenti motorları `config.json` `enginePaths` alanından okuyor; V2'den bulunanlar oraya yazılmıyor.
 4. Projeler yalnız eklenen klasörlerde aranıyor; `EditorSettings.ini` son açılanları Rust sürümünde okunacak.
 5. Site kapalı: alan adının kaydı dolmuş.
-6. Mağazadan indirme bugünkü haliyle eksik: Fab kütüphanesi çekilmiyor, ikili manifest okunmuyor, indirilen paket projeye kurulmuyor. Nedenleri ve çözüm planda, "Epic ve Fab" bölümünde (Faz 2b). Asset Manager Studio 1.2.2 statik incelendi; girişli deneme yapılmadı.
-7. `epic-auth.ts` indirme günlüğünü masaüstüne yazıyor ve Asset Manager Studio'nun User-Agent'ını kullanıyor.
+6. Electron sürümünde mağazadan indirme eksik: Fab kütüphanesi çekilmiyor, ikili manifest okunmuyor, indirilen paket projeye kurulmuyor. Rust çekirdeğinde yazıldı, girişli deneme bekliyor (`docs/EPIC-TEST.md`).
+7. `epic-auth.ts` indirme günlüğünü masaüstüne yazıyor ve Asset Manager Studio'nun User-Agent'ını kullanıyor. Rust sürümü kendi adını kullanır, masaüstüne yazmaz.
 
 ## Design file
 

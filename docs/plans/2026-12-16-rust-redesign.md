@@ -102,7 +102,9 @@ AMS'deki diğer kaynaklar: Leartes Cosmos kütüphanesi, Quixel listesi, Fab'dak
 
 - Girişsiz denemede Fab kütüphanesi, Fab manifesti, `library-service`, katalog ve launcher uçları 401 döndü: adresler yaşıyor ve giriş istiyor. İçerikleri görülmedi.
 - Yanıt alanları AMS kodundan okundu, gerçek yanıtla karşılaştırılmadı.
-- AMS parça isteklerine manifest adresindeki imzayı eklemiyor, bizim kod ekliyor. Hangisinin gerektiği ilk gerçek indirmede anlaşılacak.
+- AMS parça isteklerine manifest adresindeki imzayı eklemiyor. Rust kodu da önce imzasız ister, 401 veya 403 gelirse bir kez imzayla dener. Hangisinin gerektiği ilk gerçek indirmede anlaşılacak.
+- 2026-12-17: Rust çekirdeği yazıldı (`src/epic/`). Okuyucu bu makinedeki 17 gerçek manifesti açtı; `ManifestCache` içindeki dosya adlarının ham dosyanın SHA-1'i olduğu görüldü. Giriş, kütüphane, manifest ve parça yanıtları yalnız sahte sunucuyla denendi. Girişli deneme adımları: `docs/EPIC-TEST.md`.
+- İndirme sunucuları izin listesi varsayımdır: `epicgames.com`, `fab.com`, `epicgamescdn.com`, `unrealengine.com` ve alt alanları, ayrıca `epicgames-download1.akamaized.net` ile `egdownload.fastly-edge.com`. Listede olmayan sunucu `HostRefused` hatasında adıyla görünür.
 - AMS'nin eski mağaza indirme yolu koda göre boş bilgiyle ilerliyor, muhtemelen çalışmıyor. Bu yüzden ana yol Fab olacak.
 
 ## Mimari

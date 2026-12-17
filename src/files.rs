@@ -49,28 +49,58 @@ impl ProjectDir {
     }
 
     pub fn inside(&self, relative: impl AsRef<Path>) -> Result<PathBuf, Error> {
-        let relative = relative.as_ref();
-        let mut path = self.dir.clone();
-        for part in relative.components() {
-            let Component::Normal(name) = part else {
-                return Err(Error::new(Code::UnsafePath, relative, "not a plain path"));
-            };
-            path.push(name);
-            match fs::symlink_metadata(&path) {
-                Ok(item) if item.is_symlink() => {
-                    return Err(Error::new(Code::UnsafePath, path, "link or junction"));
-                }
-                Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                    return Err(Error::new(Code::FileRead, path, error));
-                }
-                _ => {}
-            }
-        }
-        if path == self.dir {
-            return Err(Error::new(Code::UnsafePath, path, "empty path"));
-        }
-        Ok(path)
+        inside(&self.dir, relative.as_ref())
     }
+}
+
+pub(crate) fn inside(root: &Path, relative: &Path) -> Result<PathBuf, Error> {
+    let mut path = root.to_path_buf();
+    for part in relative.components() {
+        let Component::Normal(name) = part else {
+            return Err(Error::new(Code::UnsafePath, relative, "not a plain path"));
+        };
+        path.push(name);
+        match fs::symlink_metadata(&path) {
+            Ok(item) if item.is_symlink() => {
+                return Err(Error::new(Code::UnsafePath, path, "link or junction"));
+            }
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(Error::new(Code::FileRead, path, error));
+            }
+            _ => {}
+        }
+    }
+    if path == root {
+        return Err(Error::new(Code::UnsafePath, path, "empty path"));
+    }
+    Ok(path)
+}
+
+pub(crate) fn plain_relative(name: &str) -> Option<PathBuf> {
+    name.split(['/', '\\'])
+        .map(|part| is_file_name(part).then_some(part))
+        .collect()
+}
+
+pub(crate) fn is_file_name(name: &str) -> bool {
+    const RESERVED: [&str; 6] = ["con", "prn", "aux", "nul", "conin$", "conout$"];
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_lowercase();
+    let numbered = stem
+        .strip_prefix("com")
+        .or_else(|| stem.strip_prefix("lpt"))
+        .is_some_and(|rest| {
+            let mut rest = rest.chars();
+            rest.next()
+                .is_some_and(|last| last.is_ascii_digit() || "¹²³".contains(last))
+                && rest.next().is_none()
+        });
+    !name.is_empty()
+        && name.trim() == name
+        && !name.ends_with('.')
+        && !RESERVED.contains(&&*stem)
+        && !numbered
+        && !name.contains(|c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c))
 }
 
 pub(crate) struct TextFile {

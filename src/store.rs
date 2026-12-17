@@ -1,4 +1,5 @@
 use crate::{
+    epic::Library,
     error::{Code, Error},
     files::{overwrite, replace},
     paths, text,
@@ -38,6 +39,8 @@ pub const TAGS: File<BTreeMap<String, Vec<String>>> = File::new("project-tags.js
 pub const NOTES: File<BTreeMap<String, String>> = File::new("project-notes.json");
 pub const KANBAN: File<BTreeMap<String, KanbanBoard>> = File::new("project-kanban.json");
 pub const SIZES: File<BTreeMap<String, ProjectSize>> = File::new("project-sizes.json");
+pub const VAULT: File<VaultConfig> = File::new("vault_config.json");
+pub const FAB_LIBRARY: File<Library> = File::new("fab-library.json");
 pub const EXCLUDED: File<Vec<String>> = File::new("excluded-projects.json");
 pub const EXCLUDED_PLUGIN: File<Vec<String>> = File::new("excluded.json");
 
@@ -129,6 +132,15 @@ pub struct ProjectSize {
     pub size: u64,
     #[serde(serialize_with = "js_number")]
     pub last_modified: f64,
+    #[serde(flatten)]
+    pub extra: Extra,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vault_dir: Option<String>,
     #[serde(flatten)]
     pub extra: Extra,
 }

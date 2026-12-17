@@ -1,7 +1,7 @@
 use crate::{
     Code, Error,
     detect::{Engine, EngineKind, Locations, modified, walk::walk},
-    files::{GENERATED, ProjectDir, Tree, replace},
+    files::{GENERATED, ProjectDir, Tree, is_file_name, replace},
     jobs::Control,
     paths, recycle,
     store::{self, ProjectSize, SIZES, Store},
@@ -74,15 +74,26 @@ fn remove(path: &Path, kind: fs::FileType) -> io::Result<()> {
 
 pub fn clone_project(project: &Path, name: &str, control: &Control) -> Result<Copied, Error> {
     let project = ProjectDir::open(project)?;
+    let folder = project.dir.parent().unwrap_or(&project.dir);
+    copy_project(&project, folder, name, GENERATED, control)
+}
+
+pub(crate) fn copy_project(
+    project: &ProjectDir,
+    folder: &Path,
+    name: &str,
+    skipped: &[&str],
+    control: &Control,
+) -> Result<Copied, Error> {
     if !is_file_name(name) {
         return Err(Error::new(Code::InvalidName, name, "not a folder name"));
     }
-    let target = project.dir.with_file_name(name);
+    let target = folder.join(name);
     let exists = |path: &Path| Error::new(Code::AlreadyExists, path, "already exists");
     if fs::symlink_metadata(&target).is_ok() {
         return Err(exists(&target));
     }
-    let tree = Tree::read(&project.dir, GENERATED, control)?.complete()?;
+    let tree = Tree::read(&project.dir, skipped, control)?.complete()?;
     let file = PathBuf::from(format!("{name}.uproject"));
     let source = Path::new(project.file.file_name().unwrap_or_default());
     let key = paths::key(&file);
@@ -137,20 +148,6 @@ fn copy(
         done += file.size;
     }
     control.check()
-}
-
-fn is_file_name(name: &str) -> bool {
-    const RESERVED: [&str; 4] = ["con", "prn", "aux", "nul"];
-    let stem = name.split('.').next().unwrap_or_default().to_lowercase();
-    let device = RESERVED.contains(&&*stem)
-        || (stem.len() == 4
-            && (stem.starts_with("com") || stem.starts_with("lpt"))
-            && stem.ends_with(|last: char| last.is_ascii_digit()));
-    !name.is_empty()
-        && name.trim() == name
-        && !name.ends_with('.')
-        && !device
-        && !name.contains(|c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c))
 }
 
 pub fn delete_project(project: &Path, control: &Control) -> Result<(), Error> {
@@ -278,7 +275,7 @@ mod tests {
         }
         for name in [
             "", ".", "..", "a/b", r"a\b", r"..\x", "C:x", " a", "a ", "a.", "nul", "COM1.x", "a\n",
-            "a*",
+            "a*", "nul .txt", "LPT¹", "conin$", "a:b",
         ] {
             assert!(!is_file_name(name), "{name}");
         }

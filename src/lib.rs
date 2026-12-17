@@ -1,5 +1,6 @@
 pub mod backup;
 pub mod detect;
+pub mod epic;
 pub mod error;
 mod files;
 pub mod git;
