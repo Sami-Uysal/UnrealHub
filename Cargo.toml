@@ -28,7 +28,9 @@ zip = { version = "9.9", default-features = false, features = ["deflate-flate2-z
 tray-icon = "0.28.0"
 windows = { version = "0.101", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_System_Console", "Win32_System_Threading", "Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
 windows-core = "0.101"
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 winreg = "0.56"
+wry = "0.58.2"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.1", features = ["wgpu", "eframe"] }

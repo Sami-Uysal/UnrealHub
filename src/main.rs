@@ -13,7 +13,7 @@ use std::{
 use unreal_hub::{
     Error, ProjectDir,
     detect::{Locations, ProjectInput, Reporter, scan_engines, scan_projects},
-    git,
+    epic, git,
     ini::ConfigFile,
     jobs::Control,
     plugins::{engine_plugins, plugin_references, project_plugins},
@@ -92,6 +92,7 @@ fn run(mut arguments: Vec<String>) -> Result<String, String> {
             let value = inspect(what, Path::new(project)).map_err(|error| error.to_string())?;
             print(started, json!({*what: value.ok_or(USAGE)?}))
         }
+        command if command == epic::WINDOW_COMMAND => epic::show_window(&epic::login_url()),
         ["epic", command @ ..] => {
             let value = epic_cli::run(store, command)?;
             print(started, value.ok_or(USAGE)?)

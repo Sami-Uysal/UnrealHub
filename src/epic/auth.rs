@@ -15,7 +15,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const CLIENT_ID: &str = "34a02cf8f4414e29b15921876da36f9a";
+pub(super) const CLIENT_ID: &str = "34a02cf8f4414e29b15921876da36f9a";
 const CLIENT_SECRET: &str = "daafbccc737745039dffe53d94fc76cf";
 const TOKEN_FILE: &str = "epic_token.dat";
 const PLAIN_TOKEN_FILE: &str = "epic_token.json";

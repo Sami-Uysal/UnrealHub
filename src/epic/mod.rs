@@ -4,6 +4,7 @@ pub(crate) mod http;
 mod install;
 mod library;
 mod manifest;
+mod window;
 
 pub use auth::{Account, Status, TokenStorage, login_url};
 pub use download::{VaultItem, discard_download, vault_item};
@@ -12,6 +13,7 @@ pub use library::{
     Asset, AssetVersion, Kind, Library, Listing, Shop, VersionChoice, project_engine,
 };
 pub use manifest::{Chunk, File, Guid, Hash, Manifest, Part};
+pub use window::{WINDOW_COMMAND, ask_code, show_window};
 
 use crate::{Code, Error, files::is_file_name, store::Store};
 use auth::Session;

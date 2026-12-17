@@ -16,8 +16,8 @@ use crate::{
     detect::{Locations, compare_versions},
     epic::{
         Account, Asset, Endpoints, Epic, InstallPlan, InstallTarget, Installed, Kind, Library,
-        Listing, OnConflict, TokenStorage, VaultItem, VersionChoice, discard_download, install,
-        login_url, plan_install,
+        Listing, OnConflict, TokenStorage, VaultItem, VersionChoice, ask_code, discard_download,
+        install, login_url, plan_install,
     },
     i18n::I18n,
     jobs::{Control, Job, Progress},
@@ -453,7 +453,7 @@ impl App {
         });
     }
 
-    fn sign_in(&mut self) {
+    fn sign_in(&mut self, in_window: bool) {
         let code = mem::take(&mut self.market.view.code);
         let id = Id::unique(CODE);
         if let Some(mut state) = TextEdit::load_state(&self.ctx, id) {
@@ -467,8 +467,16 @@ impl App {
             return;
         }
         self.market.view.error = None;
-        self.start(SIGNING, None, move |_| {
-            let result = epic.login(&code);
+        self.start(SIGNING, None, move |control| {
+            let result = if in_window {
+                match ask_code(control) {
+                    Ok(Some(page)) => epic.login(&page),
+                    Ok(None) => return done(|_| {}),
+                    Err(error) => Err(error),
+                }
+            } else {
+                epic.login(&code)
+            };
             drop(code);
             let status = epic.status();
             done(move |app| {
@@ -1135,11 +1143,26 @@ fn sign_in(app: &mut App, ui: &mut Ui, text: &I18n) {
                     ui.spacing_mut().item_spacing.y = 10.0;
                     let title = text.t("marketplace.loginTitle");
                     label(ui, title, 20.0, Weight::Semibold, theme::TEXT);
+                    let size = vec2(0.0, 42.0);
+                    if cfg!(windows) {
+                        plain(ui, text.t("marketplace.windowDesc"));
+                        let name = text.t(if busy {
+                            "marketplace.loggingIn"
+                        } else {
+                            "marketplace.windowLogin"
+                        });
+                        let open = ui.add_enabled_ui(!busy, |ui| {
+                            button(ui, Style::Primary, None, name, size).clicked()
+                        });
+                        if open.inner {
+                            app.sign_in(true);
+                        }
+                        separator(ui, 4.0);
+                    }
                     plain(ui, text.t("marketplace.loginDesc"));
                     let name = text.t("marketplace.openLogin");
-                    let size = vec2(0.0, 42.0);
                     let icon = Some(icon::ARROW_SQUARE_OUT);
-                    if button(ui, Style::Primary, icon, name, size).clicked() {
+                    if button(ui, Style::Secondary, icon, name, size).clicked() {
                         app.ctx.open_url(OpenUrl::new_tab(login_url()));
                     }
                     ui.add_space(6.0);
@@ -1163,7 +1186,7 @@ fn sign_in(app: &mut App, ui: &mut Ui, text: &I18n) {
                         label(ui, &line, theme::BODY, Weight::Regular, theme::DANGER_TEXT);
                     }
                     if enter || sign.inner {
-                        app.sign_in();
+                        app.sign_in(false);
                     }
                 });
             });
