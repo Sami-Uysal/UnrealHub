@@ -12,16 +12,16 @@ Son güncelleme: 2026-12-17
 - Faz 2, birinci bölüm bitti: kökte `unreal-hub` 2.0.0-alpha.1 crate'i; `store` (veri dosyaları), `detect` (motor ve proje algılama), `i18n`.
 - Faz 2, ikinci bölüm bitti: proje işlemleri, git, INI, eklentiler, not ve kanban, yedek. Arayüz yok.
 - Faz 2b çekirdeği yazıldı: Epic girişi, Fab kütüphanesi, manifest, indirme, projeye kurma. Yalnız sahte sunucuyla denendi; girişli deneme kullanıcıda, adımlar `docs/EPIC-TEST.md` içinde.
-- Faz 3, birinci bölüm bitti: pencere, Projeler, Motorlar, Ayarlar, tepsi. Sırada görev panosu, git geçmişi, INI ve eklenti ekranı, mağaza; ardından kurulum, güncelleme ve CI.
+- Faz 3 yazıldı: pencere, Projeler, Motorlar, Ayarlar, tepsi, görev panosu, git geçmişi, yapılandırma (INI ve eklentiler), mağaza. Mağaza yalnız sahte sunucuyla denendi. Sırada kurulum paketi, güncelleyici ve CI.
 - Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `cargo test locale`. CI (`check.yml`) şimdilik yalnız `legacy/` dosyalarını denetler.
 
 ## Rust çekirdeği
 
-- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (89 test). `-- --ignored` ile ayrıca çalışan 5 test: ekranları PNG'ye çizen `render_screens`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
+- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (98 test). `-- --ignored` ile ayrıca çalışan 9 test: ekranları PNG'ye çizen beş `render_screens...`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
 - Penceresiz deneme, yalnız okur: `unreal-hub scan engines|projects [--data-dir KLASÖR]`, `unreal-hub engine plugins KLASÖR`, `unreal-hub project size|stats|plugins|configs|git|log DOSYA.uproject`.
 - Bu makinede release derlemesiyle süre (10 tekrar, dosya önbelleği sıcak): motorlar 3-7 ms (3 motor), projeler 9-17 ms (6 proje). İlk çalıştırmada 29 ms ve 70 ms.
 - İlk yazmadan önce JSON dosyaları `backup-before-2.0/` klasörüne bir kez kopyalanır. `epic_token.json` düz metin token içerdiği için kopyalanmaz.
-- Bozuk dosyaya yazılmaz, `store-corrupt` kodu döner; `set_aside_corrupt` dosyayı yeniden adlandırıp yolu açar.
+- Bozuk dosyaya yazılmaz, `store-corrupt` kodu döner. Arayüz hata bildiriminde "Dosyayı kenara al" düğmesini gösterir; dosya aynı klasörde başka adla saklanır, yeni adı bildirimde yazar.
 - Gizlenen projeler iki dosyaya da yazılır. Eski gizlenenlerin `excluded.json` dosyasına geçmesi için arayüz açılışta `sync_hidden`, bulunan motorların eklentiye görünmesi için tarama sonrası `remember_engines` çağırır.
 - Denenmedi: gerçek `LauncherInstalled.dat` ve `.item` dosyaları (bu makinede yok), GUID ile kayıtlı kaynak derleme, Linux ve macOS.
 
@@ -34,20 +34,27 @@ Son güncelleme: 2026-12-17
 | `mod.rs` | `App`, sol menü, sağ panel, kısayollar, süren işler ve bildirimler, pencere düğmeleri |
 | `projects.rs`, `detail.rs`, `dialogs.rs` | Proje listesi ve süzgeçler; ayrıntı paneli ve sağ tık menüsü; onay ve düzenleme kutuları |
 | `engines.rs`, `settings.rs` | Motorlar, Ayarlar |
+| `board.rs`, `history.rs`, `config.rs` | Projeye bağlı ekranlar: görev panosu, git geçmişi ve depo oluşturma, INI ve eklentiler |
+| `market.rs` | Mağaza: giriş, kütüphane, vault, indirme kuyruğu, kurulum kutusu |
 | `state.rs`, `thumbs.rs` | Dosya okuma ve yazma iş parçacığı, tarama önbelleği, ayarlar; kapakları arka planda açan sınırlı önbellek |
 | `desktop.rs` | Pencereyi açma, dosya seçme, tek kopya, tepsi |
 | `theme.rs`, `widgets.rs`, `format.rs` | Renk ve yazı tipleri, ortak öğeler, tarih ve boyut yazımı |
-| `tests.rs` | `egui_kittest` testleri ve `render_screens` |
+| `tests.rs` | `egui_kittest` testleri ve `render_screens...`; mağaza testi `tests/mock/mod.rs` içindeki sahte sunucuyu kullanır |
 
-- Yeni ekran: `Screen` içine seçenek, `Screen::MENU` içine satır, `show` ve `count` içine kol, yeni dosya. Projeye bağlı işlem: `detail::MENU` içine satır. Henüz yazılmamış ekranlar menüde görünmez.
-- PNG çizimi, pencere açmadan: `cargo test --lib -- --ignored render_screens`. Klasör `UNREAL_HUB_SCREENS` ile değişir, varsayılan `docs/screens`. Bütün durumlar yaklaşık 60 dosyadır; repoda yalnız başlıcaları durur.
-- Veri klasörüne eklenen dosyalar: `scan-cache.json` (son tarama), `ui-settings.json` (görünüm, sıralama, sağ tık menüsü), `ui-window.ron` (pencere yeri). Eski uygulama ve eklenti bunları okumaz.
+- Yeni ekran: `Screen` içine seçenek, `Screen::MENU` içine satır, `show` ve `count` içine kol, yeni dosya. Projeye bağlı işlem: `detail::MENU` içine satır.
+- PNG çizimi, pencere açmadan: `cargo test --lib -- --ignored render_screens`. Klasör `UNREAL_HUB_SCREENS` ile değişir, varsayılan `docs/screens`. Bütün durumlar yaklaşık 240 dosyadır; repoda yalnız başlıcaları durur.
+- Mağazadan çıkınca kütüphane listesi ve kapak dokuları bırakılır, süren indirme devam eder. Kapaklar veri klasöründeki `store-images/` içinde saklanır, oturum kapatılınca silinir.
+- Yapılandırma dosyaları yalnız "Kaydet" ile yazılır. Başka program dosyayı değiştirdiyse yazılmaz, yeniden yükleme önerilir.
+- Yazı tipi dokusu 4096 piksel genişlikle sınırlıdır (`ATLAS_WIDTH`); sınırsız halde ekran kartının izin verdiği 16384 piksel kullanılıyor ve bellek 100 MB'ı geçiyordu.
+- Veri klasörüne eklenen dosyalar: `scan-cache.json` (son tarama), `ui-settings.json` (görünüm, sıralama, sağ tık menüsü), `ui-window.ron` (pencere yeri), `store-images/`. Eski uygulama ve eklenti bunları okumaz.
 - Simgeler Phosphor (MIT), yazı tipi Inter (OFL, lisansı `assets/` içinde). Çince için sistem yazı tipi kullanılır.
 - Pencere kapatılınca uygulama tepside kalır. Tepsiden çıkış süren işleri iptal eder ve bitmelerini bekler.
 
-Release ölçümü (gizli masaüstü, 300 uydurma proje, 6 açılış): önbellekle ilk kare 175-236 ms, önbelleksiz 274 ms; boşta ve tepsideyken işlemci 0 ms; bellek 94 MB (özel 83 MB); exe 15,6 MB. Hedefler 300 ms, boşta çizim yok, 100 MB. İlk kare süresi, süreç başlangıcından ilk karenin hazırlanmasına kadardır. Ölçüm için `UNREAL_HUB_TIMING=<dosya>`.
+Release ölçümü (2026-12-17, gizli masaüstü, 300 uydurma proje): önbellekle 10 açılışta ilk kare 219-266 ms, bir önceki derlemede önbelleksiz 245 ms; exe 16,75 MB. Bellek açılışta 84 MB (özel 72 MB); Motorlar, Projeler ve girişsiz Mağaza gezildikten sonra 98 MB (özel 92 MB), yeniden gezince artmıyor. Boşta 20 saniyede işlemci 0-31 ms; bu, birkaç iş parçacığında tek zamanlayıcı adımıdır (15,6 ms), sürekli çizim yoktur. Hedefler 300 ms, boşta çizim yok, 100 MB. Dolu kütüphaneyle bellek ölçülmedi. İlk kare süresi, süreç başlangıcından ilk karenin hazırlanmasına kadardır. Ölçüm için `UNREAL_HUB_TIMING=<dosya>`.
 
-Gerçek pencerede doğrulananlar: erişilebilirlik ağacı, tepsiye kapanma, ikinci açılışın ilk pencereyi göstermesi, tepsiden çıkış, pencere yerinin yazılması.
+Gerçek pencerede doğrulananlar: erişilebilirlik ağacı, tepsiye kapanma, ikinci açılışın ilk pencereyi göstermesi, tepsiden çıkış, pencere yerinin yazılması, Mağaza'nın girişsiz açılması.
+
+Yalnız test ve PNG ile doğrulananlar: görev panosu, git geçmişi, yapılandırma, mağazanın girişli hali, indirme, kurulum, bozuk dosyayı kenara alma.
 
 Denenmedi: pencerenin ekrandaki görüntüsü (gizli masaüstü OpenGL içeriğini yakalayamıyor; görünüş yalnız PNG ile denetlendi), tepsi simgesinin görünüşü, dosya seçme pencereleri, sürükleyip bırakma, kenardan boyutlandırma, ekran okuyucu, Windows dışı sistemler.
 
@@ -121,6 +128,24 @@ Denenmedi: gerçek giriş ve token yenileme, Fab kütüphanesinin ve manifest uc
 | Güncelleyici | `get-app-version`, `check-for-updates`, `download-update`, `quit-and-install`, `update-available`, `update-not-available`, `download-progress`, `update-downloaded`, `update-error` |
 | Arayüz | `window-minimize`, `window-maximize`, `window-close`, `window-quit`, `tray-set-labels` |
 | Bilerek bırakıldı | `select-project-file` (eski arayüzde kullanılmıyor); `save-project-tags` ve `save-project-notes` (bütün dosyayı ezmek yerine `set_tags` ve `set_note` tek projeyi yazar) |
+
+### Yeni uygulamada henüz olmayan eski özellikler
+
+`legacy/electron/preload.ts` ve eski ekranlarla karşılaştırma (2026-12-17):
+
+| Eski özellik | Durum |
+| --- | --- |
+| Güncelleme denetleme, indirme, kurup yeniden başlatma (Ayarlar) | Yok, son adımda yazılacak |
+| Proje kartı boyu: küçük, orta, büyük | Yok; kart ve liste görünümü var |
+| Sıkışık görünüm ve arka plan efekti (geçişli, düz, cam) | Yok; tasarımda tek zemin var |
+| Mağazada "en yeni" sıralaması ve çıkış tarihi | Yok; Fab kütüphane yanıtı tarih vermiyor |
+| Mağaza ayrıntısında teknik sekme (App Name, Catalog Item ID, Namespace) | Yok |
+| Mağaza ayrıntısında görsel sekmesi | Yok; eski sürüm de yalnız kapağı gösteriyordu |
+| Vault için liste görünümü, kartta yapı sürümü | Yok; kart görünümü ve diskteki boyut var |
+| Git geçmişinde "3 saat önce" biçiminde tarih | Yerine "Bugün 16:47", "Dün" ve tarih yazılıyor |
+| INI düzenleyicide var olan bölüm ve anahtarın adını yerinde değiştirme | Yalnız ham metin görünümünde |
+
+Eski ekranların geri kalan işlemlerinin karşılığı var. Yeni gelenler: depo oluşturma, değişen dosyalar listesi, dala göre süzme, motor değiştirme, gizlenen projeyi geri getirme, indirmeyi duraklatma ve sıraya koyma, kurulumda çakışma sorusu ve yedek, bozuk veri dosyasını kenara alma.
 
 ## Faz 0 ile düzelenler
 

@@ -106,6 +106,25 @@ Projeyi Unreal'da aç. Paketin klasörü Content Browser'da görünmeli ve bir v
 
 Beklenen: `"signedIn": false`, `"endedOnServer": true`. Bundan sonra `D:\UnrealHubTest` klasörünü silebilirsin.
 
+## Aynı deneme uygulamanın içinden
+
+Komutlar yerine pencereyle denemek için "Hazırlık" bölümünü yap, sonra uygulamayı deneme klasörüyle aç:
+
+```powershell
+& $hub --data-dir $data
+```
+
+Uygulama zaten açıksa önce tepsiden kapat; ikinci açılış yalnız ilk pencereyi öne getirir.
+
+1. Ayarlar > Arama klasörleri: `D:\UnrealHubTest\Deneme` klasörünü ekle.
+2. Mağaza: `Epic giriş sayfasını aç` düğmesine bas, tarayıcıda giriş yap, görünen metnin tamamını `Giriş kodu` alanına yapıştır, `Oturum aç` düğmesine bas. Alan hemen boşalmalı, ardından kütüphane gelmeli.
+3. Sağdaki kişi simgesi > `Vault klasörünü seç`: `D:\UnrealHubTest\vault`.
+4. Paketi seç, `İndir` ile projenin motor sürümünü indir. İndirme sürerken `Duraklat`, sonra `Sürdür` dene.
+5. `Projeye kur`: `Deneme` projesini seç, `Kur` düğmesine bas. Aynı kurulumda değişmiş dosya varsa `Bazı dosyalar zaten var` sorusu çıkar; `Üzerine yaz` seçilince yedeğin yeri bildirimde görünmeli.
+6. Kişi simgesi > `Oturumu kapat`.
+
+Hata çıkarsa ekrandaki cümleyi ve altındaki ayrıntıyı gönder. Giriş kodu alanının ekran görüntüsünü gönderme.
+
 ## Bir adım başarısız olursa
 
 Şunları gönder:
