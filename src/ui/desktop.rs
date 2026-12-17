@@ -68,14 +68,17 @@ fn show_window(ctx: &Context) {
 
 pub fn events(app: &mut App, ctx: &Context) {
     if !app.quitting && app.tray.as_ref().is_some_and(Tray::quit_asked) {
-        app.quit();
+        if app.config.unsaved() > 0 {
+            show_window(ctx);
+        }
+        app.leave(App::quit);
     }
     if !app.quitting && ctx.input(|input| input.viewport().close_requested()) {
         ctx.send_viewport_cmd(ViewportCommand::CancelClose);
         if app.tray.is_some() {
             ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         } else {
-            app.quit();
+            app.leave(App::quit);
         }
     }
 }
@@ -258,7 +261,7 @@ mod native {
         }
 
         pub fn quit_asked(&self) -> bool {
-            self.quit_asked.load(Ordering::Relaxed)
+            self.quit_asked.swap(false, Ordering::Relaxed)
         }
     }
 }

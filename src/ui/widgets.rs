@@ -229,9 +229,14 @@ pub fn menu_item(ui: &mut Ui, icon: &str, text: &str, color: Color32) -> bool {
 }
 
 pub fn choice(ui: &mut Ui, selected: bool, text: &str) -> bool {
+    marked(ui, selected, text, None)
+}
+
+pub fn marked(ui: &mut Ui, selected: bool, text: &str, mark: Option<&str>) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
     let enabled = ui.is_enabled();
-    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, enabled, selected, text));
+    let name = mark.map_or(text.to_string(), |mark| format!("{text}, {mark}"));
+    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, enabled, selected, &name));
     let fill = if selected {
         theme::CARD_SELECTED
     } else if response.hovered() {
@@ -254,8 +259,10 @@ pub fn choice(ui: &mut Ui, selected: bool, text: &str) -> bool {
         color,
         rect.width() - 44.0,
     );
-    if selected {
-        let center = pos2(rect.right() - 18.0, rect.center().y);
+    let center = pos2(rect.right() - 18.0, rect.center().y);
+    if mark.is_some() {
+        ui.painter().circle_filled(center, 4.0, theme::FAVORITE);
+    } else if selected {
         icon_at(ui, center, icon::CHECK, 16.0, ui.visuals().hyperlink_color);
     }
     focus_ring(ui, &response, 8);
@@ -358,6 +365,10 @@ pub fn input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> Respons
     field(ui, TextEdit::singleline(value), hint, width)
 }
 
+pub fn named_input(ui: &mut Ui, id: Id, value: &mut String, name: &str, width: f32) -> Response {
+    field(ui, TextEdit::singleline(value).id(id), "", width).accessible_name(name)
+}
+
 pub fn input_area(ui: &mut Ui, value: &mut String, hint: &str, rows: usize) -> Response {
     let width = ui.available_width();
     let edit = TextEdit::multiline(value).desired_rows(rows);
@@ -388,7 +399,7 @@ pub struct Search<'a> {
 }
 
 impl Search<'_> {
-    pub fn show(self, ui: &mut Ui, value: &mut String, width: f32, focus: &mut bool) {
+    pub fn show(self, ui: &mut Ui, value: &mut String, width: f32, focus: &mut bool) -> bool {
         let (rect, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
         let id = Id::unique(self.id);
         let focused = ui.memory(|memory| memory.has_focus(id));
@@ -437,7 +448,12 @@ impl Search<'_> {
         if std::mem::take(focus) {
             response.request_focus();
         }
-        if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Escape)) {
+        let pressed = |key| response.lost_focus() && ui.input(|input| input.key_pressed(key));
+        let entered = pressed(Key::Enter);
+        if entered {
+            response.request_focus();
+        }
+        if pressed(Key::Escape) {
             value.clear();
         }
         if !empty {
@@ -449,6 +465,7 @@ impl Search<'_> {
                 response.request_focus();
             }
         }
+        entered
     }
 }
 

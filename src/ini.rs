@@ -71,7 +71,7 @@ pub const QUICK_SETTINGS: [Setting; 7] = [
     ),
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
 pub enum Line<'a> {
     Section {

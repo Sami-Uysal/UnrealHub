@@ -7,6 +7,7 @@ use super::{
 use crate::{
     detect::{EngineKind, Source, SourceState, Thumbnail, Version},
     library::Folders,
+    plugins::{Plugin, PluginSource},
     store::{
         EXCLUDED, FAVORITES, KANBAN, KanbanBoard, KanbanCard, KanbanList, LaunchProfile, NOTES,
     },
@@ -301,6 +302,7 @@ fn an_idle_window_does_not_repaint() {
         Screen::Settings,
         Screen::Board,
         Screen::History,
+        Screen::Config,
     ] {
         demo.state_mut().open_page(screen, &item);
         demo.run();
@@ -317,6 +319,7 @@ fn every_text_key_exists_in_every_language() {
         "projects.changes",
         "engines.count",
         "git.conflicts",
+        "config.unsaved",
     ]
     .map(|key| format!("{key}One"))
     .into();
@@ -830,6 +833,121 @@ fn render_screens_history() {
     }
 }
 
+const DEMO_INI: &str = "[/Script/EngineSettings.GameMapsSettings]
+GameDefaultMap=/Game/Maps/Depot.Depot
+EditorStartupMap=/Game/Maps/Depot.Depot
+bUseSplitscreen=False
+
+[/Script/Engine.RendererSettings]
+r.Lumen.DiffuseIndirect.Allow=1
+r.Nanite=1
+r.RayTracing=True
+r.Shadow.Virtual.Enable=1
+r.AntiAliasingMethod=2
+r.DefaultFeature.AutoExposure=False
+
+[/Script/WindowsTargetPlatform.WindowsTargetSettings]
+DefaultGraphicsRHI=DefaultGraphicsRHI_DX12
++D3D12TargetedShaderFormats=PCD3D_SM6
+
+[/Script/Engine.CollisionProfile]
++Profiles=(Name=\"Passenger\",CollisionEnabled=QueryAndPhysics,ObjectTypeName=\"Pawn\")
+";
+
+fn demo_config(folder: &Path) -> config::View {
+    let project = folder.join("Nightbus.uproject");
+    fs::write(&project, "{}").unwrap();
+    fs::create_dir_all(folder.join("Config")).unwrap();
+    fs::write(folder.join("Config/DefaultEngine.ini"), DEMO_INI).unwrap();
+    let dir = crate::files::ProjectDir::open(&project).unwrap();
+    let file = crate::ini::ConfigFile::open(&dir, "DefaultEngine.ini").unwrap();
+    let mut ini = file.ini.clone();
+    let section = "/Script/Engine.RendererSettings";
+    ini.set(section, "r.RayTracing", "False").unwrap();
+    ini.set(section, "r.AntiAliasingMethod", "4").unwrap();
+    let plugin = |name: &str, title: &str, description: &str, default, project| Plugin {
+        name: name.into(),
+        friendly_name: title.into(),
+        description: description.into(),
+        category: String::new(),
+        version: "1.0".into(),
+        created_by: String::new(),
+        enabled_by_default: default,
+        experimental: name == "Mover",
+        beta: name == "Water",
+        can_contain_content: true,
+        modules: Vec::new(),
+        path: name.into(),
+        icon: None,
+        source: if project {
+            PluginSource::Project
+        } else {
+            PluginSource::Engine
+        },
+    };
+    let names = [
+        "DefaultEngine.ini",
+        "DefaultGame.ini",
+        "DefaultInput.ini",
+        "DefaultEditor.ini",
+    ];
+    let plugins = vec![
+        plugin(
+            "BusRoutes",
+            "Bus Routes",
+            "Draws the stops and the timetable on the map.",
+            true,
+            true,
+        ),
+        plugin(
+            "EnhancedInput",
+            "Enhanced Input",
+            "Input handling with contexts and modifiers.",
+            true,
+            false,
+        ),
+        plugin(
+            "Mover",
+            "Mover",
+            "Movement for characters and vehicles, with rollback support for network games.",
+            false,
+            false,
+        ),
+        plugin("Niagara", "Niagara", "Visual effects system.", true, false),
+        plugin(
+            "Water",
+            "Water",
+            "Oceans, lakes, rivers and islands with landscape support.",
+            false,
+            false,
+        ),
+    ];
+    config::View::demo(&names, vec![("DefaultEngine.ini", file, ini)], plugins)
+}
+
+#[test]
+#[ignore = "writes PNG files"]
+fn render_screens_config() {
+    let folder = screens_folder();
+    let work = tempfile::tempdir().unwrap();
+    for view in VIEWS {
+        let mut test = demo_with(wgpu(view.1, view.2), demo_data(view.0, 12));
+        let item = test.state().projects[0].clone();
+        test.state_mut().open_page(Screen::Config, &item);
+        test.state_mut().config = demo_config(work.path());
+        draw(&mut test, &folder, &view_name("config", view));
+        test.state_mut().go(Screen::Projects);
+        draw(&mut test, &folder, &view_name("config-leave", view));
+        test.state_mut().dialog = None;
+        test.state_mut().config.show_raw("GameDefaultMap");
+        draw(&mut test, &folder, &view_name("config-raw", view));
+        test.state_mut().config.show_conflict();
+        draw(&mut test, &folder, &view_name("config-conflict", view));
+        test.state_mut().config.show_plugins("Niagara");
+        draw(&mut test, &folder, &view_name("plugins", view));
+    }
+}
+
 #[test]
 #[ignore = "writes PNG files"]
 fn render_screens() {
@@ -1087,6 +1205,124 @@ fn a_repository_is_created_and_committed() {
         text.is_some_and(|text| text.starts_with("one, Test"))
     });
     assert!(real.test.query_by_label("two").is_none());
+}
+
+#[test]
+fn settings_files_are_saved_only_when_asked() {
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    let dir = real.project("Alpha").parent().unwrap().to_path_buf();
+    let file = dir.join("Config").join("DefaultEngine.ini");
+    let before = "[/Script/Engine.RendererSettings]\r\nr.Nanite=1\r\n; note\r\nName=old\r\n";
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, before).unwrap();
+    let read = || fs::read_to_string(&file).unwrap();
+    let toggle = |real: &mut Real, name: &str| {
+        let switch = real.test.get_by_role_and_label(Kind::Switch, name);
+        switch.click();
+        real.test.run_steps(3);
+    };
+    let open = |real: &mut Real| {
+        real.act(Action::Config, "Alpha");
+        real.settle();
+        real.test.run_steps(3);
+        real.settle();
+        real.test.run_steps(3);
+    };
+    open(&mut real);
+    toggle(&mut real, "Nanite");
+    real.test
+        .get_by_role_and_label(Kind::TextInput, "Name")
+        .focus();
+    real.test.run_steps(3);
+    real.test
+        .get_by_role_and_label(Kind::TextInput, "Name")
+        .type_text(" door ");
+    real.test.run_steps(3);
+    real.test.get_by_label("2 unsaved changes");
+    assert_eq!(read(), before);
+
+    real.click("Back to projects");
+    real.test.get_by_label("Save your changes?");
+    let dialog_cancel = |real: &mut Real| {
+        let buttons = real.test.get_all_by_role_and_label(Kind::Button, "Cancel");
+        let top = buttons.min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()));
+        top.unwrap().click();
+        real.test.run_steps(3);
+    };
+    dialog_cancel(&mut real);
+    assert_eq!(real.test.state().screen, Screen::Config);
+    real.click("Save");
+    real.settle();
+    let saved = before.replace("r.Nanite=1", "r.Nanite=0");
+    let written = read();
+    assert!(written.contains("r.Nanite=0\r\n; note\r\nName="));
+    assert!(written.contains("door") && written != saved);
+    assert_eq!(real.test.state().config.unsaved(), 0);
+
+    toggle(&mut real, "Nanite");
+    fs::write(&file, before).unwrap();
+    real.click("Save");
+    real.settle();
+    real.test.run_steps(3);
+    assert_eq!(read(), before);
+    real.test
+        .get_by_label("Another program changed the file. Reload it and try again.");
+    real.click("Reload and drop my changes");
+    real.settle();
+    real.test.run_steps(3);
+    assert_eq!(real.test.state().config.unsaved(), 0);
+
+    toggle(&mut real, "Nanite");
+    real.click("Back to projects");
+    real.click("Discard");
+    assert_eq!(real.test.state().screen, Screen::Projects);
+    assert_eq!(read(), before);
+    open(&mut real);
+    toggle(&mut real, "Nanite");
+    real.test.state_mut().leave(App::quit);
+    real.test.run_steps(3);
+    assert!(!real.test.state().quitting);
+}
+
+#[test]
+fn a_plugin_is_switched_in_the_project_file() {
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    let project = real.project("Alpha");
+    let plugin = project.with_file_name("Plugins").join("Doors");
+    fs::create_dir_all(&plugin).unwrap();
+    let text = r#"{"FriendlyName": "Bus Doors", "Description": "Opens doors"}"#;
+    fs::write(plugin.join("Doors.uplugin"), text).unwrap();
+    let before = fs::read_to_string(&project).unwrap();
+    real.act(Action::Config, "Alpha");
+    for _ in 0..3 {
+        real.settle();
+        real.test.run_steps(3);
+    }
+    real.test
+        .get_by_role_and_label(Kind::Switch, "Bus Doors")
+        .click();
+    real.test.run_steps(3);
+    assert_eq!(fs::read_to_string(&project).unwrap(), before);
+    real.click("Save");
+    real.settle();
+    let references = || crate::plugins::plugin_references(&project).unwrap();
+    assert_eq!(references()[0].name, "Doors");
+    assert!(!references()[0].enabled);
+
+    let command = egui::Modifiers::COMMAND;
+    real.test.key_press_modifiers(command, egui::Key::F);
+    real.test.run_steps(3);
+    real.test.get_by_role(Kind::TextInput).type_text("Water");
+    real.test.run_steps(3);
+    real.click("Enable a plugin named Water");
+    real.test.get_by_role_and_label(Kind::Switch, "Water");
+    real.click("Save");
+    real.settle();
+    assert!(
+        references()
+            .iter()
+            .any(|item| item.name == "Water" && item.enabled)
+    );
 }
 
 #[test]

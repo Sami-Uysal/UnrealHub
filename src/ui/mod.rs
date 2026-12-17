@@ -1,4 +1,5 @@
 mod board;
+mod config;
 mod desktop;
 mod detail;
 mod dialogs;
@@ -55,11 +56,12 @@ enum Screen {
     Settings,
     Board,
     History,
+    Config,
 }
 
 impl Screen {
     fn of_project(self) -> bool {
-        matches!(self, Self::Board | Self::History)
+        matches!(self, Self::Board | Self::History | Self::Config)
     }
 
     const MENU: [(Self, &'static str, &'static str); 2] = [
@@ -82,6 +84,7 @@ impl Screen {
             Self::Settings => settings::show(app, ui),
             Self::Board => board::show(app, ui),
             Self::History => history::show(app, ui),
+            Self::Config => config::show(app, ui),
         }
     }
 }
@@ -97,6 +100,12 @@ struct Task {
     label: Option<String>,
     job: Job<Done>,
     cancelled: bool,
+}
+
+impl Task {
+    fn must_finish(&self) -> bool {
+        self.label.is_some() || self.key == config::SAVING
+    }
 }
 
 struct Notice {
@@ -139,6 +148,7 @@ struct App {
     screen: Screen,
     project: Option<Item>,
     history: history::View,
+    config: config::View,
     view: projects::View,
     engine: Option<PathBuf>,
     focus_search: bool,
@@ -191,6 +201,7 @@ impl App {
             screen: Screen::Projects,
             project: None,
             history: history::View::default(),
+            config: config::View::default(),
             view: projects::View::default(),
             engine: None,
             focus_search: false,
@@ -510,7 +521,7 @@ impl App {
         if self.scanning || !self.tasks.is_empty() {
             self.ctx.request_repaint_after(Duration::from_millis(100));
         }
-        if self.quitting && !self.tasks.iter().any(|task| task.label.is_some()) {
+        if self.quitting && !self.tasks.iter().any(Task::must_finish) {
             self.writer.finish();
             self.ctx.send_viewport_cmd(ViewportCommand::Visible(false));
             self.ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -530,14 +541,22 @@ impl App {
     }
 
     fn go(&mut self, screen: Screen) {
+        self.leave(move |app| app.enter(screen));
+    }
+
+    fn enter(&mut self, screen: Screen) {
         self.screen = screen;
         self.sheet = false;
         self.history = history::View::default();
+        self.close_config();
     }
 
     fn open_page(&mut self, screen: Screen, item: &Item) {
-        self.go(screen);
-        self.project = Some(item.clone());
+        let item = item.clone();
+        self.leave(move |app| {
+            app.enter(screen);
+            app.project = Some(item.clone());
+        });
     }
 
     fn sidebar(&mut self, ui: &mut Ui) {
@@ -730,12 +749,17 @@ impl App {
             ui.input_mut(|input| input.consume_key(modifiers, key))
         };
         if pressed(Modifiers::COMMAND, Key::F) || pressed(Modifiers::COMMAND, Key::K) {
-            self.go(Screen::Projects);
-            self.focus_search = true;
+            if self.screen == Screen::Config {
+                self.config.focus = true;
+            } else {
+                self.go(Screen::Projects);
+                self.focus_search = true;
+            }
         }
         if pressed(Modifiers::NONE, Key::F5) {
             match (self.screen, self.project.clone()) {
                 (Screen::History, Some(item)) => self.refresh_git(&item.key),
+                (Screen::Config, _) => self.go(Screen::Config),
                 _ if !self.scanning => self.rescan(),
                 _ => {}
             }
@@ -803,11 +827,16 @@ impl App {
             .shadow(self.ctx.global_style().visuals.popup_shadow)
             .inner_margin(Margin::symmetric(14, 10));
         let mut closed = None;
+        let lift = if self.config.unsaved() > 0 {
+            config::BAR
+        } else {
+            0.0
+        };
         Area::new(Id::unique("messages"))
             .order(Order::Foreground)
             .anchor(
                 Align2::LEFT_BOTTOM,
-                vec2(theme::SIDEBAR_WIDTH + 16.0, -16.0),
+                vec2(theme::SIDEBAR_WIDTH + 16.0, -16.0 - lift),
             )
             .show(&self.ctx.clone(), |ui| {
                 ui.set_width(380.0);
@@ -1009,7 +1038,7 @@ impl eframe::App for App {
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) {
         self.quit();
         for task in &mut self.tasks {
-            if task.label.is_some() {
+            if task.must_finish() {
                 task.job.wait();
             }
         }

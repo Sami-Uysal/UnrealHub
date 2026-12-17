@@ -111,6 +111,12 @@ pub enum Body {
     Engine(Option<PathBuf>),
     Stats(Option<Result<Stats, Error>>),
     Commit,
+    Section(String),
+    Property {
+        header: usize,
+        key: String,
+        value: String,
+    },
     Init(bool),
     Clean,
     Remove,
@@ -222,6 +228,8 @@ impl Dialog {
             Body::Engine(_) => "dialogs.switchEngineTitle",
             Body::Stats(_) => "dialogs.statsTitle",
             Body::Commit => "dialogs.commitTitle",
+            Body::Section(_) => "config.addNewSection",
+            Body::Property { .. } => "config.addProperty",
             Body::Init(_) => "git.init",
             Body::Clean => "dialogs.cleanCacheTitle",
             Body::Remove => "contextMenu.removeProject",
@@ -303,10 +311,31 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome
     let name = &item.project.name;
     let folder = item.folder();
     let fresh = dialog.fresh;
+    let hint = if matches!(dialog.body, Body::Section(_)) {
+        "config.sectionName"
+    } else {
+        "kanban.listName"
+    };
     match &mut dialog.body {
         Body::Ask(_) => Outcome::Cancel,
-        Body::List(title) => {
-            let hint = text.t("kanban.listName");
+        Body::Property { key, value, .. } => {
+            let width = ui.available_width();
+            let name = text.t("config.key");
+            label(ui, name, theme::SMALL, Weight::Medium, theme::TEXT);
+            let first = input(ui, key, name, width);
+            if fresh {
+                first.request_focus();
+            }
+            let name = text.t("config.value");
+            label(ui, name, theme::SMALL, Weight::Medium, theme::TEXT);
+            let second = input(ui, value, name, width);
+            let ready = !key.trim().is_empty();
+            let enter = ready && (entered(ui, &first) || entered(ui, &second));
+            let outcome = buttons(ui, text, "projects.addShort", Kind::Primary, ready, false);
+            if enter { Outcome::Confirm } else { outcome }
+        }
+        Body::List(title) | Body::Section(title) => {
+            let hint = text.t(hint);
             let width = ui.available_width();
             let field = input(ui, title, hint, width);
             if fresh {
@@ -886,6 +915,16 @@ fn confirm(app: &mut App, dialog: Dialog) {
                     app.notify(message, commit, false);
                 })
             });
+        }
+        Body::Section(name) => {
+            if let Err(error) = app.config.add_section(&name) {
+                app.fail(&error);
+            }
+        }
+        Body::Property { header, key, value } => {
+            if let Err(error) = app.config.add_property(header, &key, &value) {
+                app.fail(&error);
+            }
         }
         Body::Init(large) => app.start(item.key.clone(), label("jobs.init"), move |_| {
             git::init(&path, large)?;

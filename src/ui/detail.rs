@@ -27,6 +27,7 @@ pub enum Action {
     Launch,
     Board,
     History,
+    Config,
     Folder,
     Logs,
     Edit,
@@ -42,7 +43,7 @@ pub enum Action {
     Delete,
 }
 
-pub const MENU: [(Action, &str, &str, &str); 16] = [
+pub const MENU: [(Action, &str, &str, &str); 17] = [
     (Action::Launch, "launch", icon::PLAY, "contextMenu.launch"),
     (Action::Board, "kanban", icon::KANBAN, "contextMenu.kanban"),
     (
@@ -50,6 +51,12 @@ pub const MENU: [(Action, &str, &str, &str); 16] = [
         "gitHistory",
         icon::GIT_BRANCH,
         "contextMenu.gitHistory",
+    ),
+    (
+        Action::Config,
+        "editConfig",
+        icon::SLIDERS_HORIZONTAL,
+        "contextMenu.editConfig",
     ),
     (
         Action::Folder,
@@ -185,6 +192,7 @@ impl App {
             Action::Launch => self.launch(item, Vec::new()),
             Action::Board => self.open_page(Screen::Board, item),
             Action::History => self.open_page(Screen::History, item),
+            Action::Config => self.open_page(Screen::Config, item),
             Action::Folder => self.quietly(move |_| launch::show_in_folder(&path)),
             Action::Logs => {
                 self.quietly(move |_| launch::open(&launch::logs_folder(&path)?));
@@ -250,6 +258,7 @@ fn content(app: &mut App, ui: &mut Ui, item: &Item, text: &I18n) {
 
     for action in [
         Action::History,
+        Action::Config,
         Action::Folder,
         Action::Backup,
         Action::Clean,
