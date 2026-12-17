@@ -6,24 +6,32 @@ license = "MIT"
 description = "Unreal Engine and project manager"
 repository = "https://github.com/Sami-Uysal/UnrealHub"
 publish = false
-include = ["/src", "/locales", "/build.rs", "/LICENSE", "/README.md"]
+include = ["/src", "/assets", "/locales", "/build.rs", "/LICENSE", "/README.md"]
 
 [dependencies]
 base64 = "0.23"
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "links", "glow", "persistence", "wayland", "x11", "system_fonts"] }
+egui-phosphor = { version = "0.15.0", features = ["fill"] }
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+rfd = "0.18.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sha1 = { version = "0.11", default-features = false }
+sys-locale = "0.3.2"
 ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 zip= { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.101", features = ["Win32_UI_Shell", "Win32_System_Com", "Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
+tray-icon = "0.28.0"
+windows = { version = "0.101", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_System_Console", "Win32_System_Threading", "Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
 windows-core = "0.101"
 winreg = "0.56"
 
 [dev-dependencies]
+egui_kittest = { version = "0.38.1", features = ["wgpu", "eframe"] }
+egui_system_font_provider = "0.38.1"
 tempfile = "3"
 
 [profile.release]
@@ -31,3 +39,6 @@ opt-level = 3
 lto = "fat"
 codegen-units = 1
 strip = true
+
+[build-dependencies]
+winresource = "0.1.34"

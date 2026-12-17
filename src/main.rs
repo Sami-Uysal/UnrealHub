@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod epic_cli;
 
 use serde::Serialize;
@@ -17,9 +19,11 @@ use unreal_hub::{
     plugins::{engine_plugins, plugin_references, project_plugins},
     projects,
     store::{CONFIG, Store},
+    ui,
 };
 
-const USAGE: &str = "usage: unreal-hub scan engines|projects [--data-dir DIR]
+const USAGE: &str = "usage: unreal-hub [--data-dir DIR]
+       unreal-hub scan engines|projects [--data-dir DIR]
        unreal-hub engine plugins DIR
        unreal-hub project size|stats|plugins|configs|git|log FILE.uproject
        unreal-hub epic login-url|login|status|logout [--data-dir DIR]
@@ -37,7 +41,12 @@ struct Output<T> {
 }
 
 fn main() -> ExitCode {
-    match run(env::args().skip(1).collect()) {
+    let arguments: Vec<_> = env::args().skip(1).collect();
+    if !arguments.is_empty() {
+        ui::attach_console();
+    }
+    match run(arguments) {
+        Ok(json) if json.is_empty() => ExitCode::SUCCESS,
         Ok(json) => {
             println!("{json}");
             ExitCode::SUCCESS
@@ -63,6 +72,7 @@ fn run(mut arguments: Vec<String>) -> Result<String, String> {
     let started = Instant::now();
     let words: Vec<_> = arguments.iter().map(String::as_str).collect();
     match words.as_slice() {
+        [] => ui::run(store).map(|()| String::new()),
         ["scan", "engines"] => {
             let config = store.read(&CONFIG).map_err(|error| error.to_string())?;
             let folders: Vec<_> = config.engine_paths.iter().map(PathBuf::from).collect();

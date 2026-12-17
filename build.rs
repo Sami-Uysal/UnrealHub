@@ -21,4 +21,13 @@ fn main() {
         format!("&[\n{entries}]"),
     )
     .unwrap();
+    println!("cargo:rerun-if-changed=assets/icon.ico");
+    if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
+        winresource::WindowsResource::new()
+            .set_icon("assets/icon.ico")
+            .set("ProductName", "UnrealHub")
+            .set("FileDescription", "UnrealHub")
+            .compile()
+            .unwrap();
+    }
 }
