@@ -111,7 +111,7 @@ Seçilen davranışlar:
 - `Content`, `Plugins` veya `Saved` klasörü bağlantı (junction, symlink) ise kurulum reddedilir.
 - TLS: `ureq` + `rustls`, `aws-lc-rs` sağlayıcısı. `ring` sağlayıcısı rustls 0.23.48 ile kullanımdan kaldırıldı.
 
-Gerçek sunucuda görülenler: girişsiz `listings` ve `asset-formats` yanıtları, oturum uçlarının hata biçimi. Gerçek dosyada görülenler: 17 ikili manifest (sürüm 16 ve 21).
+Gerçek sunucuda görülenler: girişsiz `listings` ve `asset-formats` yanıtları, oturum uçlarının hata biçimi. İlk gerçek giriş denemesi (2026-12-17) okunamadı: Epic yenileme süresini `refresh_expires` alanında veriyor, kod `refresh_expires_in` bekliyordu. Düzeltildi; Electron'un `refresh_expires_at: null` yazdığı eski token dosyası da okunuyor. Düzeltilmiş sürümle giriş henüz denenmedi. Gerçek dosyada görülenler: 17 ikili manifest (sürüm 16 ve 21).
 
 Denenmedi: gerçek giriş ve token yenileme, Fab kütüphanesinin ve manifest ucunun gerçek yanıtı, gerçek parça indirme, indirme sunucularının izin listesine uyması, eski mağaza yolu, kurulan paketin Unreal'da açılması, Windows dışı sistemler (orada boş alan denetimi de yok).
 
