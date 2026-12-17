@@ -380,7 +380,7 @@ pub fn token(number: usize, expires: u32) -> Answer {
         "account_id": "acc1",
         "displayName": "Ada",
         "expires_in": expires,
-        "refresh_expires_in": 100_000,
+        "refresh_expires": 100_000,
     }))
 }
 

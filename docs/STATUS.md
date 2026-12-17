@@ -17,7 +17,7 @@ Son güncelleme: 2026-12-17
 
 ## Rust çekirdeği
 
-- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (107 test). `-- --ignored` ile ayrıca çalışan 10 test: GitHub'a girişsiz bağlanan `public_releases_answer`, ekranları PNG'ye çizen beş `render_screens...`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
+- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (109 test). `-- --ignored` ile ayrıca çalışan 10 test: GitHub'a girişsiz bağlanan `public_releases_answer`, ekranları PNG'ye çizen beş `render_screens...`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
 - Penceresiz deneme, yalnız okur: `unreal-hub scan engines|projects [--data-dir KLASÖR]`, `unreal-hub engine plugins KLASÖR`, `unreal-hub project size|stats|plugins|configs|git|log DOSYA.uproject`.
 - Bu makinede release derlemesiyle süre (10 tekrar, dosya önbelleği sıcak): motorlar 3-7 ms (3 motor), projeler 9-17 ms (6 proje). İlk çalıştırmada 29 ms ve 70 ms.
 - İlk yazmadan önce JSON dosyaları `backup-before-2.0/` klasörüne bir kez kopyalanır. `epic_token.json` düz metin token içerdiği için kopyalanmaz.

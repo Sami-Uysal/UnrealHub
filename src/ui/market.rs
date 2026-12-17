@@ -1022,7 +1022,11 @@ fn filters(app: &mut App, ui: &mut Ui, entries: &[Entry], text: &I18n) {
 fn error_text(error: &Error, text: &I18n) -> String {
     let place = error.path.display();
     let line = format!("{} {place}", text.t(&error.code.key()));
-    line.trim().to_string()
+    let line = line.trim();
+    if error.code == Code::EpicRefused {
+        return format!("{line} ({})", error.detail);
+    }
+    line.to_string()
 }
 
 fn problem(app: &mut App, ui: &mut Ui, text: &I18n) {
@@ -1109,7 +1113,10 @@ fn nothing(app: &mut App, ui: &mut Ui, text: &I18n) {
         let title = text.t("marketplace.loadingLibrary");
         return empty(ui, icon::CUBE, title, "");
     };
-    let detail = error.path.display().to_string();
+    let mut detail = error.path.display().to_string();
+    if error.code == Code::EpicRefused {
+        detail = format!("{detail} ({})", error.detail);
+    }
     empty(ui, icon::WARNING, text.t(&error.code.key()), &detail);
     ui.vertical_centered(|ui| retry(app, ui, text));
 }

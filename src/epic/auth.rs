@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{Code, Error, files, jobs::Control};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::{
     fmt, fs,
@@ -20,6 +20,7 @@ const CLIENT_SECRET: &str = "daafbccc737745039dffe53d94fc76cf";
 const TOKEN_FILE: &str = "epic_token.dat";
 const PLAIN_TOKEN_FILE: &str = "epic_token.json";
 const EARLY_REFRESH_MS: f64 = 60_000.0;
+const UNKNOWN: f64 = 0.0;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Token {
@@ -30,6 +31,7 @@ struct Token {
     #[serde(default, rename = "displayName")]
     display_name: String,
     expires_at: f64,
+    #[serde(default, deserialize_with = "known_or_zero")]
     refresh_expires_at: f64,
 }
 
@@ -179,7 +181,8 @@ impl Epic {
         if usable && rejected != Some(&token.access_token) {
             return Ok(token.access_token);
         }
-        let renewed = if token.refresh_expires_at > now {
+        let refresh_ends = token.refresh_expires_at;
+        let renewed = if refresh_ends == UNKNOWN || refresh_ends > now {
             let reply = self.http.send(&self.token_request(&[
                 ("grant_type", "refresh_token"),
                 ("refresh_token", &token.refresh_token),
@@ -285,8 +288,14 @@ fn new_token(reply: &Value, old: Option<&Token>) -> Option<Token> {
             .or_else(|| Some(old?.display_name.clone()))
             .unwrap_or_default(),
         expires_at: now + reply["expires_in"].as_f64()? * 1000.0,
-        refresh_expires_at: now + reply["refresh_expires_in"].as_f64()? * 1000.0,
+        refresh_expires_at: reply["refresh_expires"]
+            .as_f64()
+            .map_or(UNKNOWN, |seconds| now + seconds * 1000.0),
     })
+}
+
+fn known_or_zero<'de, D: Deserializer<'de>>(value: D) -> Result<f64, D::Error> {
+    Ok(Option::deserialize(value)?.unwrap_or(UNKNOWN))
 }
 
 pub(super) fn now_ms() -> f64 {
@@ -458,6 +467,32 @@ mod tests {
     #[test]
     fn hides_tokens_in_debug_output() {
         assert!(!format!("{:?}", token("secret-access", 1.0)).contains("secret"));
+    }
+
+    #[test]
+    fn reads_the_reply_epic_sends() {
+        let mut reply = serde_json::json!({
+            "access_token": "a",
+            "expires_in": 7200,
+            "expires_at": "2026-12-17T20:00:00.000Z",
+            "token_type": "bearer",
+            "refresh_token": "r",
+            "refresh_expires": 28800,
+            "refresh_expires_at": "2026-12-18T02:00:00.000Z",
+            "account_id": "id",
+            "displayName": "Ada",
+        });
+        let token = new_token(&reply, None).unwrap();
+        assert_eq!(token.refresh_expires_at - token.expires_at, 21_600_000.0);
+        reply.as_object_mut().unwrap().remove("refresh_expires");
+        assert_eq!(new_token(&reply, None).unwrap().refresh_expires_at, UNKNOWN);
+    }
+
+    #[test]
+    fn reads_the_token_file_of_the_old_app() {
+        let file = r#"{"access_token":"a","refresh_token":"r","account_id":"id","displayName":"Ada","expires_at":1,"refresh_expires_at":null}"#;
+        let token = parse(Path::new("x"), file.as_bytes()).unwrap();
+        assert_eq!(token.refresh_expires_at, UNKNOWN);
     }
 
     #[cfg(windows)]
