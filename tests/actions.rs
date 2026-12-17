@@ -713,6 +713,8 @@ fn git_command(dir: &Path, arguments: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
+use unreal_hub::git::{Change, ChangeKind};
+
 #[test]
 fn works_with_a_git_repository() {
     let (_guard, root) = temp();
@@ -743,7 +745,7 @@ fn works_with_a_git_repository() {
     ] {
         git_command(dir, &["config", "--local", key, value]);
     }
-    assert!(git::history(&project, 0, 10).unwrap().is_empty());
+    assert!(git::history(&project, None, 0, 10).unwrap().is_empty());
     let status = git::status(&project).unwrap();
     assert!(status.commit.is_none() && status.branch.is_some() && status.changes > 0);
 
@@ -762,7 +764,22 @@ fn works_with_a_git_repository() {
     )
     .unwrap();
     git_command(dir, &["add", "Source"]);
-    assert_eq!(git::status(&project).unwrap().changes, 2);
+    write(project.with_extension("ini"), "x");
+    git_command(dir, &["add", "Game.ini"]);
+    let change = |kind, path: &str| Change {
+        kind,
+        path: path.into(),
+    };
+    let status = git::status(&project).unwrap();
+    assert_eq!((status.changes, status.unfinished), (3, false));
+    assert_eq!(
+        status.files,
+        [
+            change(ChangeKind::Added, "Game.ini"),
+            change(ChangeKind::Renamed, "Source/Game/Renamed.h"),
+            change(ChangeKind::Added, "Content/new file.txt"),
+        ]
+    );
     git::commit_all(&project, &control).unwrap();
 
     git_command(dir, &["checkout", "-q", "-b", "yan/dal", &first]);
@@ -770,8 +787,10 @@ fn works_with_a_git_repository() {
     git_command(dir, &["add", "."]);
     git_command(dir, &["commit", "-q", "-m", "konu, \"x\"\n\ngövde\nsatır"]);
     git_command(dir, &["tag", "v1"]);
-    let history = git::history(&project, 0, 10).unwrap();
+    let history = git::history(&project, None, 0, 10).unwrap();
     assert_eq!(history.len(), 3);
+    let branch = git::history(&project, Some("heads/yan/dal"), 0, 10).unwrap();
+    assert_eq!(branch.len(), 2);
     let commit = history.iter().find(|item| item.message == "konu, \"x\"");
     let commit = commit.unwrap();
     assert_eq!(commit.parents, [first.as_str()]);
@@ -779,7 +798,7 @@ fn works_with_a_git_repository() {
     assert_eq!(commit.refs, ["HEAD -> yan/dal", "tag: v1"]);
     assert_eq!(history[2].hash, first);
     assert!(history[2].message.starts_with("Auto-Backup: "));
-    assert_eq!(git::history(&project, 1, 1).unwrap().len(), 1);
+    assert_eq!(git::history(&project, None, 1, 1).unwrap().len(), 1);
 
     let status = git::status(&project).unwrap();
     assert_eq!(status.branch.as_deref(), Some("yan/dal"));
@@ -792,7 +811,12 @@ fn works_with_a_git_repository() {
         .output()
         .unwrap();
     assert!(!merge.status.success());
-    assert_eq!(git::status(&project).unwrap().conflicts, 1);
+    let status = git::status(&project).unwrap();
+    assert_eq!((status.conflicts, status.unfinished), (1, true));
+    assert_eq!(
+        status.files[0],
+        change(ChangeKind::Conflict, "Content/new file.txt")
+    );
     assert_eq!(code(git::commit_all(&project, &control)), Code::GitBusy);
     git_command(dir, &["merge", "--abort"]);
     git_command(dir, &["checkout", "-q", "--detach"]);

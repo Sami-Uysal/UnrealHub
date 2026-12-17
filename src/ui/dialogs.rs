@@ -8,8 +8,8 @@ use super::{
     theme::{self, Weight},
     thumbs,
     widgets::{
-        Kind, button, chip, choice, combo, fact, icon_button, input, input_area, label, picture,
-        separator,
+        Kind, button, check_row, chip, choice, combo, fact, icon_button, input, input_area, label,
+        picture, separator,
     },
 };
 use crate::{
@@ -111,6 +111,7 @@ pub enum Body {
     Engine(Option<PathBuf>),
     Stats(Option<Result<Stats, Error>>),
     Commit,
+    Init(bool),
     Clean,
     Remove,
     Delete,
@@ -221,6 +222,7 @@ impl Dialog {
             Body::Engine(_) => "dialogs.switchEngineTitle",
             Body::Stats(_) => "dialogs.statsTitle",
             Body::Commit => "dialogs.commitTitle",
+            Body::Init(_) => "git.init",
             Body::Clean => "dialogs.cleanCacheTitle",
             Body::Remove => "contextMenu.removeProject",
             Body::Delete => "dialogs.deleteProjectTitle",
@@ -499,6 +501,15 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome
             };
             label(ui, &state, theme::BODY, Weight::Semibold, theme::TEXT);
             buttons(ui, text, "dialogs.commit", Kind::Primary, ready, false)
+        }
+        Body::Init(large) => {
+            plain(ui, &text.tf("git.initDesc", &[("folder", &folder)]));
+            if check_row(ui, *large, text.t("git.largeFiles")) {
+                *large = !*large;
+            }
+            let hint = text.t("git.largeFilesDesc");
+            label(ui, hint, theme::SMALL, Weight::Regular, theme::TEXT_MUTED);
+            buttons(ui, text, "git.create", Kind::Primary, true, false)
         }
         Body::Clean => {
             let values: &[(&str, &dyn Display)] = &[("folder", &folder)];
@@ -870,12 +881,20 @@ fn confirm(app: &mut App, dialog: Dialog) {
             app.start(item.key.clone(), label("jobs.commit"), move |control| {
                 let commit = git::commit_all(&path, control)?;
                 done(move |app| {
-                    app.git.remove(&item.key);
+                    app.refresh_git(&item.key);
                     let message = app.t("dialogs.gitAutoBackupSuccess");
                     app.notify(message, commit, false);
                 })
             });
         }
+        Body::Init(large) => app.start(item.key.clone(), label("jobs.init"), move |_| {
+            git::init(&path, large)?;
+            done(move |app| {
+                app.refresh_git(&item.key);
+                let message = app.t("git.created");
+                app.notify(message, item.folder(), false);
+            })
+        }),
         Body::Clean => {
             let store = app.store.clone();
             app.start(item.key, label("jobs.clean"), move |control| {

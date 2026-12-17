@@ -106,7 +106,7 @@ fn inspect(what: &str, project: &Path) -> Result<Option<Value>, Error> {
         "size" => json!(projects::project_size(project, &control)?),
         "stats" => json!(projects::project_stats(project, &control)?),
         "git" => json!(git::status(project)?),
-        "log" => json!(git::history(project, 0, 50)?),
+        "log" => json!(git::history(project, None, 0, 50)?),
         "configs" => json!(ConfigFile::list(&ProjectDir::open(project)?)?),
         "plugins" => {
             let references = plugin_references(project)?;

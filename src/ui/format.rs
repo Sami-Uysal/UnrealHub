@@ -35,11 +35,18 @@ fn date_at(time: DateTime<Local>, now: DateTime<Local>, text: &I18n) -> String {
     if Some(day) == today.pred_opt() {
         return text.t("format.yesterday").to_string();
     }
-    let key = if day.year() == today.year() {
-        "format.day"
-    } else {
-        "format.dayYear"
-    };
+    written(time, day.year() != today.year(), text)
+}
+
+pub fn moment(milliseconds: f64, text: &I18n) -> String {
+    let time = DateTime::from_timestamp_millis(milliseconds as i64).map(DateTime::<Local>::from);
+    time.map_or_else(String::new, |time| {
+        format!("{} {}", written(time, true, text), time.format("%H:%M"))
+    })
+}
+
+fn written(day: DateTime<Local>, year: bool, text: &I18n) -> String {
+    let key = if year { "format.dayYear" } else { "format.day" };
     let month = format!("format.month{}", day.month());
     let mut values: Vec<(&str, &dyn std::fmt::Display)> = Vec::new();
     let (number, month, year) = (day.day(), text.t(&month), day.year());

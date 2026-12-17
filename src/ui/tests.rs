@@ -300,6 +300,7 @@ fn an_idle_window_does_not_repaint() {
         Screen::Engines,
         Screen::Settings,
         Screen::Board,
+        Screen::History,
     ] {
         demo.state_mut().open_page(screen, &item);
         demo.run();
@@ -311,9 +312,14 @@ fn an_idle_window_does_not_repaint() {
 #[test]
 fn every_text_key_exists_in_every_language() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut keys: Vec<String> = ["projects.count", "projects.changes", "engines.count"]
-        .map(|key| format!("{key}One"))
-        .into();
+    let mut keys: Vec<String> = [
+        "projects.count",
+        "projects.changes",
+        "engines.count",
+        "git.conflicts",
+    ]
+    .map(|key| format!("{key}One"))
+    .into();
     keys.extend(theme::ACCENTS.map(|accent| format!("settings.colors.{}", accent.code)));
     for entry in fs::read_dir(root.join("src/ui")).unwrap() {
         let path = entry.unwrap().path();
@@ -665,6 +671,165 @@ fn render_screens_board() {
     }
 }
 
+fn demo_commits() -> Vec<git::Commit> {
+    let commit = |(hash, parents, author, hours, refs, message): (
+        &str,
+        &[&str],
+        &str,
+        i64,
+        &[&str],
+        &str,
+    )| git::Commit {
+        hash: format!("{hash}4c1ae07"),
+        parents: parents
+            .iter()
+            .map(|name| format!("{name}4c1ae07"))
+            .collect(),
+        author: author.into(),
+        email: String::new(),
+        date: (chrono::Utc::now() - chrono::TimeDelta::hours(hours)).to_rfc3339(),
+        refs: refs.iter().map(|name| name.to_string()).collect(),
+        message: message.into(),
+        body: String::new(),
+    };
+    [
+        (
+            "a1",
+            &["a2"][..],
+            "Deniz",
+            2,
+            &["HEAD -> lighting"][..],
+            "Bake the stop lights again",
+        ),
+        (
+            "a2",
+            &["b1"],
+            "Deniz",
+            25,
+            &[],
+            "Fix the night sky exposure",
+        ),
+        (
+            "b1",
+            &["b2"],
+            "Arda",
+            30,
+            &["origin/main", "main", "tag: v0.3"],
+            "Bus door animation",
+        ),
+        (
+            "b2",
+            &["b3", "c1"],
+            "Arda",
+            74,
+            &[],
+            "Merge branch 'rain-test'",
+        ),
+        (
+            "c1",
+            &["b3"],
+            "Deniz",
+            99,
+            &["rain-test"],
+            "Wet asphalt material",
+        ),
+        (
+            "b3",
+            &["b4"],
+            "Mira",
+            124,
+            &[],
+            "Make the stop signs larger",
+        ),
+        (
+            "b4",
+            &["b5"],
+            "Arda",
+            150,
+            &[],
+            "Passenger seat points for every bus in the depot, including the two spare ones",
+        ),
+        ("b5", &["b6"], "Mira", 170, &[], "Split the map light zones"),
+        (
+            "b6",
+            &["b7"],
+            "Deniz",
+            340,
+            &[],
+            "Ambient sound: night traffic",
+        ),
+        ("b7", &[], "Arda", 9000, &[], "First playable route"),
+    ]
+    .map(commit)
+    .into()
+}
+
+fn demo_status(changes: usize) -> git::Status {
+    use git::ChangeKind::*;
+    let files = [
+        (Modified, "Content/Maps/Depot.umap"),
+        (Added, "Content/Audio/BusDoor.uasset"),
+        (Renamed, "Source/Nightbus/PassengerSeat.cpp"),
+        (Deleted, "Content/Old/TestSky.uasset"),
+        (Conflict, "Config/DefaultEngine.ini"),
+    ];
+    let names = |names: &[&str]| names.iter().map(|name| name.to_string()).collect();
+    git::Status {
+        branch: Some("lighting".into()),
+        commit: Some("a1".into()),
+        upstream: Some("origin/lighting".into()),
+        ahead: 2,
+        changes,
+        files: files
+            .into_iter()
+            .take(changes)
+            .map(|(kind, path)| git::Change {
+                kind,
+                path: path.into(),
+            })
+            .collect(),
+        branches: names(&["lighting", "main", "rain-test"]),
+        remotes: names(&["origin/lighting", "origin/main"]),
+        ..git::Status::default()
+    }
+}
+
+#[test]
+#[ignore = "writes PNG files"]
+fn render_screens_history() {
+    let folder = screens_folder();
+    for view in VIEWS {
+        let mut test = demo_with(wgpu(view.1, view.2), demo_data(view.0, 12));
+        let item = test.state().projects[0].clone();
+        let key = item.key.clone();
+        let mut show = |status: Result<git::Status, Code>, name: &str, sheet: bool| {
+            let app = test.state_mut();
+            let found = status.is_ok();
+            let status = status.map_err(|code| Error::new(code, &item.path, ""));
+            app.git.insert(key.clone(), status);
+            app.open_page(Screen::History, &item);
+            if found {
+                app.history.add(demo_commits());
+            }
+            app.sheet = sheet;
+            draw(&mut test, &folder, &view_name(name, view));
+        };
+        show(Ok(demo_status(0)), "git", false);
+        show(Ok(demo_status(4)), "git-changes", true);
+        let unfinished = git::Status {
+            unfinished: true,
+            conflicts: 1,
+            ..demo_status(5)
+        };
+        show(Ok(unfinished), "git-unfinished", false);
+        show(Err(Code::GitNotRepository), "git-none", false);
+        show(Err(Code::GitMissing), "git-missing", false);
+        let app = test.state_mut();
+        app.dialog = Some(Dialog::new(&item, dialogs::Body::Init(true)));
+        draw(&mut test, &folder, &view_name("git-init", view));
+    }
+}
+
 #[test]
 #[ignore = "writes PNG files"]
 fn render_screens() {
@@ -841,6 +1006,87 @@ fn a_card_is_added_dragged_moved_and_deleted() {
     let saved = real.store().board(&item.path).unwrap();
     assert_eq!(saved, real.test.state().data.boards[&item.key]);
     assert_eq!(saved.lists[0].title, "To Do");
+}
+
+#[test]
+fn a_repository_is_created_and_committed() {
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    real.act(Action::History, "Alpha");
+    real.settle();
+    real.test.run_steps(3);
+    real.test
+        .get_by_label("This project is not in a Git repository.");
+    real.click("Create Git repository");
+    real.click("Create");
+    real.settle();
+    let dir = real.project("Alpha").parent().unwrap().to_path_buf();
+    assert!(dir.join(".gitignore").exists());
+    let git = |arguments: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(arguments)
+            .current_dir(&dir)
+            .output();
+        done.unwrap().status.success()
+    };
+    for (key, value) in [
+        ("user.name", "Test"),
+        ("user.email", "test@example.invalid"),
+        ("commit.gpgsign", "false"),
+    ] {
+        assert!(git(&["config", "--local", key, value]));
+    }
+    real.test.run_steps(3);
+    real.settle();
+    real.test.run_steps(3);
+    real.test.get_by_label("2 changed files, Not committed yet");
+    real.test.get_by_label("New: Alpha.uproject");
+    real.click("Commit with Git");
+    wait(&mut real.test, "status", |app| !app.git.is_empty());
+    real.click("Commit");
+    real.settle();
+    real.test.run_steps(3);
+    wait(&mut real.test, "history", |app| {
+        app.tasks.is_empty() && !app.git.is_empty()
+    });
+    let commits = |real: &Real| {
+        let nodes = real.test.query_all_by_role(Kind::Button);
+        let names = nodes.filter_map(|node| node.accesskit_node().label());
+        names
+            .filter(|name| name.starts_with("Auto-Backup: "))
+            .count()
+    };
+    assert_eq!(commits(&real), 1);
+
+    assert!(git(&["checkout", "-q", "-b", "other"]));
+    fs::write(dir.join("a.txt"), "1").unwrap();
+    assert!(git(&["add", "."]) && git(&["commit", "-q", "-m", "one"]));
+    assert!(git(&["checkout", "-q", "-"]));
+    fs::write(dir.join("a.txt"), "2").unwrap();
+    assert!(git(&["add", "."]) && git(&["commit", "-q", "-m", "two"]));
+    assert!(!git(&["merge", "-q", "other"]));
+    real.test.key_press(egui::Key::F5);
+    real.test.run_steps(3);
+    real.settle();
+    real.test.run_steps(3);
+    real.settle();
+    real.test.run_steps(3);
+    let message = "1 file has conflicts. A merge, rebase or similar operation is not finished.";
+    real.test.get_by(|node| {
+        let text = node.value().or_else(|| node.label());
+        text.is_some_and(|text| text.starts_with(message))
+    });
+    real.test
+        .get_by_role_and_label(Kind::RadioButton, "other")
+        .click();
+    real.test.run_steps(3);
+    real.settle();
+    real.test.run_steps(3);
+    assert_eq!(commits(&real), 1);
+    real.test.get_by(|node| {
+        let text = node.label();
+        text.is_some_and(|text| text.starts_with("one, Test"))
+    });
+    assert!(real.test.query_by_label("two").is_none());
 }
 
 #[test]

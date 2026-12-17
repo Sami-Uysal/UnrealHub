@@ -26,6 +26,7 @@ const TASKS: usize = 6;
 pub enum Action {
     Launch,
     Board,
+    History,
     Folder,
     Logs,
     Edit,
@@ -41,9 +42,15 @@ pub enum Action {
     Delete,
 }
 
-pub const MENU: [(Action, &str, &str, &str); 15] = [
+pub const MENU: [(Action, &str, &str, &str); 16] = [
     (Action::Launch, "launch", icon::PLAY, "contextMenu.launch"),
     (Action::Board, "kanban", icon::KANBAN, "contextMenu.kanban"),
+    (
+        Action::History,
+        "gitHistory",
+        icon::GIT_BRANCH,
+        "contextMenu.gitHistory",
+    ),
     (
         Action::Folder,
         "showInExplorer",
@@ -117,7 +124,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, item: &Item) {
     scroll("menu").auto_shrink(true).show(ui, |ui| {
         for (action, id, icon, key) in MENU {
             if app.settings.hidden_menu.iter().any(|hidden| hidden == id)
-                || action == Action::Commit && !app.settings.git
+                || matches!(action, Action::Commit | Action::History) && !app.settings.git
             {
                 continue;
             }
@@ -177,6 +184,7 @@ impl App {
         match action {
             Action::Launch => self.launch(item, Vec::new()),
             Action::Board => self.open_page(Screen::Board, item),
+            Action::History => self.open_page(Screen::History, item),
             Action::Folder => self.quietly(move |_| launch::show_in_folder(&path)),
             Action::Logs => {
                 self.quietly(move |_| launch::open(&launch::logs_folder(&path)?));
@@ -240,7 +248,15 @@ fn content(app: &mut App, ui: &mut Ui, item: &Item, text: &I18n) {
     note(app, ui, item, text);
     separator(ui, 14.0);
 
-    for action in [Action::Folder, Action::Backup, Action::Clean] {
+    for action in [
+        Action::History,
+        Action::Folder,
+        Action::Backup,
+        Action::Clean,
+    ] {
+        if action == Action::History && !app.settings.git {
+            continue;
+        }
         if let Some((_, _, icon, key)) = MENU.iter().find(|entry| entry.0 == action)
             && action_row(ui, icon, text.t(key), theme::TEXT_MID).clicked()
         {

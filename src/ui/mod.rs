@@ -4,6 +4,7 @@ mod detail;
 mod dialogs;
 mod engines;
 mod format;
+mod history;
 mod projects;
 mod settings;
 mod state;
@@ -53,11 +54,12 @@ enum Screen {
     Engines,
     Settings,
     Board,
+    History,
 }
 
 impl Screen {
     fn of_project(self) -> bool {
-        matches!(self, Self::Board)
+        matches!(self, Self::Board | Self::History)
     }
 
     const MENU: [(Self, &'static str, &'static str); 2] = [
@@ -79,6 +81,7 @@ impl Screen {
             Self::Engines => engines::show(app, ui),
             Self::Settings => settings::show(app, ui),
             Self::Board => board::show(app, ui),
+            Self::History => history::show(app, ui),
         }
     }
 }
@@ -135,9 +138,11 @@ struct App {
     thumbs: thumbs::Thumbs,
     screen: Screen,
     project: Option<Item>,
+    history: history::View,
     view: projects::View,
     engine: Option<PathBuf>,
     focus_search: bool,
+    focused: bool,
     sheet: bool,
     sections: settings::Sections,
     dialog: Option<dialogs::Dialog>,
@@ -185,9 +190,11 @@ impl App {
             thumbs: thumbs::Thumbs::new(ctx),
             screen: Screen::Projects,
             project: None,
+            history: history::View::default(),
             view: projects::View::default(),
             engine: None,
             focus_search: false,
+            focused: false,
             sheet: false,
             sections: settings::Sections::default(),
             dialog: None,
@@ -525,6 +532,7 @@ impl App {
     fn go(&mut self, screen: Screen) {
         self.screen = screen;
         self.sheet = false;
+        self.history = history::View::default();
     }
 
     fn open_page(&mut self, screen: Screen, item: &Item) {
@@ -725,12 +733,21 @@ impl App {
             self.go(Screen::Projects);
             self.focus_search = true;
         }
-        if pressed(Modifiers::NONE, Key::F5) && !self.scanning {
-            self.rescan();
+        if pressed(Modifiers::NONE, Key::F5) {
+            match (self.screen, self.project.clone()) {
+                (Screen::History, Some(item)) => self.refresh_git(&item.key),
+                _ if !self.scanning => self.rescan(),
+                _ => {}
+            }
         }
-        let free = !egui::Popup::is_any_open(&self.ctx);
+        let free =
+            !egui::Popup::is_any_open(&self.ctx) && !egui::DragAndDrop::has_any_payload(&self.ctx);
         if free && self.sheet && pressed(Modifiers::NONE, Key::Escape) {
             self.sheet = false;
+        }
+        let free = free && !self.focused && self.screen.of_project();
+        if free && pressed(Modifiers::NONE, Key::Escape) {
+            self.go(Screen::Projects);
         }
     }
 
@@ -962,6 +979,7 @@ impl App {
         self.messages();
         self.window_controls();
         dialogs::show(self);
+        self.focused = ui.memory(|memory| memory.focused().is_some());
         self.drop_files(ui);
         if self.quitting {
             let message = self.t("common.finishing");

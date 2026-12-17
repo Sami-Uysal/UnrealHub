@@ -34,6 +34,7 @@ const LARGE_FILES: &str = "\
 *.wav filter=lfs diff=lfs merge=lfs -text
 *.mp4 filter=lfs diff=lfs merge=lfs -text
 ";
+const SHOWN_FILES: usize = 200;
 const UNFINISHED: [&str; 5] = [
     "MERGE_HEAD",
     "CHERRY_PICK_HEAD",
@@ -50,9 +51,27 @@ pub struct Status {
     pub ahead: u32,
     pub behind: u32,
     pub changes: usize,
+    pub files: Vec<Change>,
     pub conflicts: usize,
+    pub unfinished: bool,
     pub branches: Vec<String>,
     pub remotes: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChangeKind {
+    Added,
+    Modified,
+    Renamed,
+    Deleted,
+    Conflict,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Change {
+    pub kind: ChangeKind,
+    pub path: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -112,6 +131,13 @@ pub fn status(project: &Path) -> Result<Status, Error> {
                 if kind == "2" {
                     items.next();
                 }
+                if kind == "u" {
+                    let place = (status.conflicts - 1).min(status.files.len());
+                    status.files.splice(place..place, change(item));
+                    status.files.truncate(SHOWN_FILES);
+                } else if status.files.len() < SHOWN_FILES {
+                    status.files.extend(change(item));
+                }
             }
         }
     }
@@ -129,16 +155,46 @@ pub fn status(project: &Path) -> Result<Status, Error> {
             status.remotes.push(name.into());
         }
     }
+    status.unfinished = unfinished(&dir)?.is_some();
     Ok(status)
 }
 
-pub fn history(project: &Path, skip: usize, limit: usize) -> Result<Vec<Commit>, Error> {
+fn change(item: &str) -> Option<Change> {
+    let (fields, kind) = match item.as_bytes().first()? {
+        b'1' => (9, None),
+        b'2' => (10, Some(ChangeKind::Renamed)),
+        b'u' => (11, Some(ChangeKind::Conflict)),
+        _ => (2, Some(ChangeKind::Added)),
+    };
+    let kind = kind.unwrap_or_else(|| match item.get(2..4) {
+        Some(state) if state.contains('D') => ChangeKind::Deleted,
+        Some(state) if state.contains('A') => ChangeKind::Added,
+        _ => ChangeKind::Modified,
+    });
+    let path = item.splitn(fields, ' ').nth(fields - 1)?.to_string();
+    Some(Change { kind, path })
+}
+
+fn unfinished(dir: &Path) -> Result<Option<&'static str>, Error> {
+    let state = PathBuf::from(run(dir, &["rev-parse", "--absolute-git-dir"])?.trim_end());
+    Ok(UNFINISHED
+        .into_iter()
+        .find(|name| state.join(name).exists()))
+}
+
+pub fn history(
+    project: &Path,
+    branch: Option<&str>,
+    skip: usize,
+    limit: usize,
+) -> Result<Vec<Commit>, Error> {
     let dir = ProjectDir::open(project)?.dir;
+    let branch = branch.map(|name| format!("refs/{name}"));
     let output = run(
         &dir,
         &[
             "log",
-            "--all",
+            branch.as_deref().unwrap_or("--all"),
             "--date-order",
             "--no-color",
             "--no-show-signature",
@@ -146,6 +202,7 @@ pub fn history(project: &Path, skip: usize, limit: usize) -> Result<Vec<Commit>,
             "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s%x1f%b",
             &format!("--skip={skip}"),
             &format!("--max-count={limit}"),
+            "--",
         ],
     )?;
     Ok(output.split('\0').filter_map(commit).collect())
@@ -206,8 +263,7 @@ fn create(path: &Path, text: &str) -> Result<(), Error> {
 
 pub fn commit_all(project: &Path, control: &Control) -> Result<String, Error> {
     let dir = ProjectDir::open(project)?.dir;
-    let state = PathBuf::from(run(&dir, &["rev-parse", "--absolute-git-dir"])?.trim_end());
-    if let Some(name) = UNFINISHED.iter().find(|name| state.join(name).exists()) {
+    if let Some(name) = unfinished(&dir)? {
         return Err(Error::new(Code::GitBusy, dir, name));
     }
     let changes = run(
