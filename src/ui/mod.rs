@@ -1111,6 +1111,8 @@ impl App {
     }
 }
 
+const ATLAS_WIDTH: usize = 4096;
+
 impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         self.update();
@@ -1118,6 +1120,10 @@ impl eframe::App for App {
         if let Some(pick) = self.pick.take() {
             desktop::open(self, frame, pick);
         }
+    }
+
+    fn raw_input_hook(&mut self, _: &Context, input: &mut egui::RawInput) {
+        input.max_texture_side = input.max_texture_side.map(|side| side.min(ATLAS_WIDTH));
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {

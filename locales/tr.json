@@ -408,6 +408,7 @@
     "vault": "Vault önbelleği",
     "downloads": "İndirmeler",
     "search": "Varlık ara",
+    "filteredCount": "{{count}} / {{total}} öğe",
     "count": "{{count}} öğe",
     "countOne": "{{count}} öğe",
     "filter": "Filtrele",

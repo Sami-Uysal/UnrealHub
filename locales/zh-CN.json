@@ -408,6 +408,7 @@
     "vault": "本地缓存",
     "downloads": "下载",
     "search": "搜索资源",
+    "filteredCount": "{{count}} / {{total}} 项",
     "count": "{{count}} 项",
     "countOne": "{{count}} 项",
     "filter": "筛选",

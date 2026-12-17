@@ -856,7 +856,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         } else if app.market.view.filtered() {
             let total = entries.len();
             let values: &[(&str, &dyn Display)] = &[("count", &shown.len()), ("total", &total)];
-            text.tf("projects.filteredCount", values)
+            text.tf("marketplace.filteredCount", values)
         } else {
             plural(app, "marketplace.count", entries.len())
         };

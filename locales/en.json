@@ -408,6 +408,7 @@
     "vault": "Vault cache",
     "downloads": "Downloads",
     "search": "Search assets",
+    "filteredCount": "{{count}} / {{total}} items",
     "count": "{{count}} items",
     "countOne": "{{count}} item",
     "filter": "Filter",
