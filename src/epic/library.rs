@@ -2,11 +2,13 @@ use super::{
     Epic,
     auth::now_ms,
     http::{Request, query},
+    manifest::{hex, sha1},
     plain_id,
 };
 use crate::{
     Code, Error,
     detect::{Locations, Resolver, association, compare_versions, version_group},
+    files::overwrite,
     jobs::Control,
     store::{FAB_LIBRARY, Store},
 };
@@ -15,9 +17,11 @@ use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
+const PICTURES: &str = "store-images";
+const PICTURE_LIMIT: u64 = 16 << 20;
 const FRESH_MS: f64 = 3_600_000.0;
 const MAX_PAGES: usize = 1000;
 const CATALOG_BATCH: usize = 50;
@@ -140,9 +144,26 @@ pub struct Listing {
 
 pub(super) fn forget(store: &Store) {
     let _ = fs::remove_file(store.dir().join(FAB_LIBRARY.name));
+    let _ = fs::remove_dir_all(store.dir().join(PICTURES));
 }
 
 impl Epic {
+    pub fn picture(&self, url: &str) -> Result<PathBuf, Error> {
+        let folder = self.store.dir().join(PICTURES);
+        let path = folder.join(hex(&sha1(url.as_bytes())));
+        if path.is_file() {
+            return Ok(path);
+        }
+        let bytes = self
+            .http
+            .download("picture", url, PICTURE_LIMIT)
+            .map_err(|(_, error)| error)?;
+        fs::create_dir_all(&folder)
+            .and_then(|()| overwrite(&path, &bytes))
+            .map_err(|error| Error::new(Code::FileWrite, &path, error))?;
+        Ok(path)
+    }
+
     pub fn cached_library(&self) -> Option<Library> {
         self.store
             .read(&FAB_LIBRARY)

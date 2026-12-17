@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     detect::{EngineKind, Source, SourceState, Thumbnail, Version},
+    epic::{Asset, Endpoints, Epic, Kind as Package, Library, Listing, VaultItem},
     library::Folders,
     plugins::{Plugin, PluginSource},
     store::{
@@ -20,6 +21,9 @@ use egui_kittest::{
 };
 use image::{Rgb, RgbImage};
 use std::{fs, io::Cursor, path::Path, thread, time::Instant};
+
+#[path = "../../tests/mock/mod.rs"]
+mod mock;
 
 type Test = Harness<'static, App>;
 
@@ -303,6 +307,7 @@ fn an_idle_window_does_not_repaint() {
         Screen::Board,
         Screen::History,
         Screen::Config,
+        Screen::Market,
     ] {
         demo.state_mut().open_page(screen, &item);
         demo.run();
@@ -320,6 +325,8 @@ fn every_text_key_exists_in_every_language() {
         "engines.count",
         "git.conflicts",
         "config.unsaved",
+        "marketplace.count",
+        "marketplace.kept",
     ]
     .map(|key| format!("{key}One"))
     .into();
@@ -1323,6 +1330,373 @@ fn a_plugin_is_switched_in_the_project_file() {
             .iter()
             .any(|item| item.name == "Water" && item.enabled)
     );
+}
+
+fn demo_market(folder: &Path) -> market::Demo {
+    let packs = [
+        (
+            "Coastal Cliffs",
+            "Harbor Assets",
+            "asset-pack",
+            &["5.4", "5.5", "5.6", "5.7"][..],
+        ),
+        ("Rainy Streets", "North Light", "asset-pack", &["5.6"]),
+        (
+            "Dialogue Graph",
+            "Quill Tools",
+            "code-plugin",
+            &["5.6", "5.7"],
+        ),
+        (
+            "Old Harbor",
+            "Harbor Assets",
+            "complete-project",
+            &["5.5", "5.6"],
+        ),
+        (
+            "Desert Outpost",
+            "Mesa Works",
+            "asset-pack",
+            &["4.27", "5.0"],
+        ),
+        ("Bus Interior Kit", "North Light", "asset-pack", &["5.7"]),
+        ("Weather Control", "Quill Tools", "code-plugin", &["5.7"]),
+        (
+            "Stylized Forest",
+            "Paperleaf",
+            "asset-pack",
+            &["5.3", "5.4"],
+        ),
+        ("City Sounds", "Evening Audio", "asset-pack", &["4.27"]),
+        (
+            "Unreal Engine 5.8 Preview",
+            "Epic Games",
+            "engine",
+            &["5.8"],
+        ),
+    ];
+    let pictures = folder.join("store-images");
+    fs::create_dir_all(&pictures).unwrap();
+    let assets: Vec<_> = packs
+        .iter()
+        .enumerate()
+        .map(|(index, (title, seller, kind, engines))| {
+            let url = format!("https://media.fab.com/{index}.png");
+            let Thumbnail::Data(data) = scene(index as u32 + 1) else {
+                unreachable!()
+            };
+            let data = data.split_once(',').unwrap().1;
+            let bytes = BASE64_STANDARD.decode(data).unwrap();
+            let name = mock::hex(&mock::sha1(url.as_bytes()));
+            fs::write(pictures.join(name), bytes).unwrap();
+            let (mut versions, half) = (Vec::new(), engines.len().div_ceil(2));
+            for (part, engines) in engines.chunks(half).enumerate() {
+                let id = format!("art{index}-{part}");
+                versions.push(serde_json::json!({"artifactId": id, "engines": engines}));
+            }
+            serde_json::json!({
+                "id": format!("item{index}"), "namespace": "ns", "title": title,
+                "shop": "fab", "kind": kind, "seller": seller, "thumbnail": url,
+                "listing": (index == 0).then_some("uid0"), "versions": versions,
+            })
+        })
+        .collect();
+    let fetched = now() - 26.0 * 3_600_000.0;
+    let library = serde_json::json!({"assets": assets, "fetchedAt": fetched});
+    let item = |id: &str, title: Option<&str>, complete, size: u64| VaultItem {
+        id: id.into(),
+        path: Path::new(r"D:\Epic\VaultCache").join(id),
+        title: title.map(str::to_string),
+        kind: None,
+        complete,
+        size: Some(size * 1_000_000),
+    };
+    let store = Arc::new(Store::new(folder));
+    market::Demo {
+        epic: Some(Arc::new(Epic::new(store, Endpoints::local(9)))),
+        account: Some("Deniz"),
+        library: serde_json::from_value(library).unwrap(),
+        vault: vec![
+            item("art0-1", None, true, 2_340),
+            item("art2-0", None, true, 18),
+            item("art3-0", None, true, 5_120),
+            item("art4-0", None, false, 640),
+            item("OldPack427", Some("Wooden Crates"), true, 310),
+        ],
+        listing: Some((
+            "uid0".into(),
+            Listing {
+                description: "<p>Cliffs, rocks and sea foam for coastal maps.</p>\
+                    <ul><li>42 meshes with Nanite</li><li>6 landscape materials</li></ul>"
+                    .into(),
+                ..Listing::default()
+            },
+        )),
+        error: None,
+    }
+}
+
+#[test]
+#[ignore = "writes PNG files"]
+fn render_screens_store() {
+    let folder = screens_folder();
+    let pictures = tempfile::tempdir().unwrap();
+    for view in VIEWS {
+        let mut test = demo_with(wgpu(view.1, view.2), demo_data(view.0, 12));
+        test.state_mut().go(Screen::Market);
+        let mut show = |demo: market::Demo, name: &str, change: &dyn Fn(&mut App)| {
+            let app = test.state_mut();
+            app.dialog = None;
+            app.notices.clear();
+            app.sheet = false;
+            app.market = market::Market::demo(demo);
+            change(app);
+            draw(&mut test, &folder, &view_name(name, view));
+        };
+        let full = || demo_market(pictures.path());
+        let without = |error| market::Demo {
+            error,
+            ..market::Demo::default()
+        };
+        let host = || Error::new(Code::HostRefused, "cdn.example.com", "");
+        show(full(), "store", &|app| app.market.select("Coastal Cliffs"));
+        show(full(), "store-panel", &|app| {
+            app.market.select("Desert Outpost");
+            app.sheet = !app.wide();
+        });
+        show(full(), "store-vault", &|app| app.market.show_tab(1));
+        show(full(), "store-downloads", &|app| {
+            app.market.demo_downloads();
+            app.market.show_tab(2);
+        });
+        show(full(), "store-progress", &|app| {
+            app.market.demo_downloads();
+            app.market.select("Rainy Streets");
+            app.sheet = !app.wide();
+        });
+        show(full(), "store-install", &|app| {
+            app.demo_install("Coastal Cliffs", Some(0));
+        });
+        show(full(), "store-install-other", &|app| {
+            app.demo_install("Dialogue Graph", Some(4));
+        });
+        show(full(), "store-create", &|app| {
+            app.demo_install("Old Harbor", None);
+        });
+        show(full(), "store-conflict", &|app| app.demo_conflict());
+        let offline = market::Demo {
+            error: Some(Error::new(Code::NetworkFailed, "www.fab.com", "")),
+            ..full()
+        };
+        show(offline, "store-offline", &|_| {});
+        show(full(), "store-no-match", &|app| app.market.search("zzz"));
+        let signed = |error| market::Demo {
+            account: Some("Deniz"),
+            ..without(error)
+        };
+        show(signed(None), "store-loading", &|_| {});
+        show(signed(Some(host())), "store-refused", &|_| {});
+        let empty = market::Demo {
+            library: Some(Library::default()),
+            ..signed(None)
+        };
+        show(empty, "store-empty", &|app| {
+            let path = app.store.dir().join(FAVORITES.name);
+            app.fail(&Error::new(Code::StoreCorrupt, path, ""));
+        });
+        show(without(None), "store-sign-in", &|_| {});
+        let failed = Error::new(Code::EpicLoginFailed, "", "");
+        show(without(Some(failed)), "store-sign-in-error", &|_| {});
+    }
+}
+
+fn store_server() -> (mock::Server, Arc<Mutex<u64>>) {
+    let delay = Arc::new(Mutex::new(15));
+    let slow = delay.clone();
+    let package = mock::Package::new(&[
+        ("Content/Pack/A.uasset", mock::noise(1, 400_000)),
+        ("Content/Pack/small.txt", b"small".to_vec()),
+    ]);
+    let manifest = package.binary(true);
+    let urls = &["/Builds/x.manifest"];
+    let special = move |call: &mock::Call, _: &[u8]| {
+        if call.path.starts_with("/e/accounts/") {
+            return Some(mock::Answer::json(serde_json::json!({
+                "results": [{
+                    "assetId": "item1", "assetNamespace": "ns1", "title": "Pack",
+                    "distributionMethod": "ASSET_PACK", "seller": "Mira",
+                    "projectVersions": [
+                        {"artifactId": "art1", "engineVersions": ["UE_5.6"]},
+                        {"artifactId": "art2", "engineVersions": ["UE_5.5"]},
+                    ],
+                }],
+                "cursors": {"next": null},
+            })));
+        }
+        if call.path.starts_with("/library/") {
+            return Some(mock::Answer::json(serde_json::json!({"records": []})));
+        }
+        let wait = *slow.lock().unwrap();
+        thread::sleep(Duration::from_millis(wait));
+        None
+    };
+    let server = mock::package_server(package, manifest, urls, "/Builds/ChunksV4", special);
+    (server, delay)
+}
+
+#[test]
+fn an_asset_is_downloaded_and_installed() {
+    let (server, delay) = store_server();
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    let vault = real.folder.path().join("vault");
+    let project = real.project("Alpha").parent().unwrap().to_path_buf();
+    let epic = Epic::new(Arc::new(real.store()), Endpoints::local(server.port));
+    epic.set_vault_dir(&vault).unwrap();
+    real.test.state_mut().market.epic = Some(Arc::new(epic));
+    real.click("Marketplace");
+    real.settle();
+    real.test.run_steps(3);
+
+    real.test.get_by_role(Kind::PasswordInput).focus();
+    real.test.run_steps(2);
+    let field = real.test.get_by_role(Kind::PasswordInput);
+    field.type_text(mock::LOGIN_CODE);
+    real.test.run_steps(3);
+    assert_eq!(real.test.state().market.code(), mock::LOGIN_CODE);
+    real.test
+        .get_all_by_role_and_label(Kind::Button, "Sign in")
+        .last()
+        .unwrap()
+        .click();
+    real.test.run_steps(1);
+    assert_eq!(real.test.state().market.code(), "");
+    wait(&mut real.test, "library", |app| {
+        app.tasks.is_empty() && app.market.owned() == 1
+    });
+
+    real.click("Download");
+    real.test
+        .get_by_role_and_label(Kind::RadioButton, "UE 5.6")
+        .click();
+    real.test.run_steps(2);
+    wait(&mut real.test, "started", |app| app.market.working());
+    let library = real.test.state().market.epic.as_ref().unwrap();
+    let asset: Asset = library.cached_library().unwrap().assets[0].clone();
+    assert_eq!(asset.kind, Some(Package::AssetPack));
+    real.test.state_mut().download(&asset, "art2");
+    real.test.run_steps(2);
+    assert_eq!(real.test.state().market.waiting(), 2);
+    let marker = vault.join("art1");
+    wait(&mut real.test, "some pieces", |_| {
+        server.count(".chunk") > 5 && marker.exists()
+    });
+    real.click("Pause");
+    wait(&mut real.test, "paused", |app| app.market.paused());
+    assert!(!epic_item(&vault, "art1").is_some_and(|item| item.complete));
+
+    real.test
+        .get_by_role_and_label(Kind::Tab, "Downloads 2")
+        .click();
+    real.test.run_steps(3);
+    let before = server.count(".chunk");
+    wait(&mut real.test, "second", |_| {
+        server.count(".chunk") > before + 3 && vault.join("art2").exists()
+    });
+    let cancel = real.test.get_all_by_role_and_label(Kind::Button, "Cancel");
+    let lowest = cancel.max_by(|a, b| a.rect().top().total_cmp(&b.rect().top()));
+    lowest.unwrap().click();
+    real.test.run_steps(2);
+    wait(&mut real.test, "cancelled", |app| {
+        app.market.waiting() == 1 && app.tasks.is_empty()
+    });
+    assert!(!vault.join("art2").exists());
+
+    *delay.lock().unwrap() = 0;
+    real.click("Resume");
+    wait(&mut real.test, "downloaded", |app| {
+        app.market.waiting() == 0 && app.tasks.is_empty()
+    });
+    assert!(epic_item(&vault, "art1").unwrap().complete);
+
+    real.test
+        .get_by_role_and_label(Kind::Tab, "My library")
+        .click();
+    real.test.run_steps(3);
+    let install = |real: &mut Real| {
+        real.click("Install into a project");
+        let target = real
+            .test
+            .get_by_role_and_label(Kind::RadioButton, "Alpha   UE 5.7");
+        target.click();
+        real.test.run_steps(3);
+        let version = "UE 5.6, Downloaded";
+        real.test
+            .get_by_role_and_label(Kind::RadioButton, version)
+            .click();
+        real.test.run_steps(3);
+        real.click("Install");
+        real.settle();
+        real.test.run_steps(3);
+    };
+    let file = project.join("Content/Pack/small.txt");
+    install(&mut real);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "small");
+    for (answer, left) in [
+        ("Cancel", "mine"),
+        ("Keep my files", "mine"),
+        ("Overwrite", "small"),
+    ] {
+        fs::write(&file, "mine").unwrap();
+        install(&mut real);
+        real.test.get_by_label("Some files already exist");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "mine");
+        real.click(answer);
+        real.settle();
+        real.test.run_steps(3);
+        assert_eq!(fs::read_to_string(&file).unwrap(), left, "{answer}");
+    }
+    real.test
+        .get_by_role_and_label(Kind::Button, "Open the backup");
+    let notice = real.test.state().notices.last().unwrap();
+    let backup = notice.detail.rsplit(": ").next().unwrap().to_string();
+    assert!(Path::new(&backup).is_dir(), "{backup}");
+
+    real.click("Account and vault folder");
+    real.test.get_by_label("Signed in as Ada");
+    real.click("Sign out");
+    real.settle();
+    real.test.run_steps(3);
+    real.test.get_by_label("Connect your Epic account");
+    assert!(
+        real.store()
+            .dir()
+            .join("epic_token.dat")
+            .metadata()
+            .is_err()
+    );
+}
+
+fn epic_item(vault: &Path, id: &str) -> Option<VaultItem> {
+    crate::epic::vault_item(vault, id).ok()
+}
+
+#[test]
+fn a_damaged_data_file_is_set_aside() {
+    let mut real = Real::new([900.0, 600.0], &["Alpha"]);
+    let file = real.store().dir().join(FAVORITES.name);
+    fs::write(&file, "{broken").unwrap();
+    real.test.state_mut().writer.reload();
+    wait(&mut real.test, "notice", |app| !app.notices.is_empty());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "{broken");
+    real.click("Set the file aside");
+    real.settle();
+    real.test.run_steps(3);
+    real.test
+        .get_by_label("The damaged file was kept under this name:");
+    let name = real.test.state().notices[0].detail.clone();
+    let kept = real.store().dir().join(name);
+    assert_eq!(fs::read_to_string(kept).unwrap(), "{broken");
+    assert!(real.store().read(&FAVORITES).unwrap().is_empty());
 }
 
 #[test]

@@ -3,7 +3,9 @@ use super::{
     board::list_title,
     desktop::Pick,
     detail::Action,
-    done, format, scroll,
+    done, format,
+    market::{Install, install_body},
+    scroll,
     state::Item,
     theme::{self, Weight},
     thumbs,
@@ -79,16 +81,17 @@ impl Ask {
 
 impl App {
     pub(super) fn ask(&mut self, ask: Ask) {
-        self.dialog = Some(Dialog {
-            item: None,
-            body: Body::Ask(ask),
-            fresh: true,
-        });
+        if self.dialog.is_some() {
+            self.asks.push_back(ask);
+        } else {
+            self.dialog = Some(Dialog::alone(Body::Ask(ask)));
+        }
     }
 }
 
 pub enum Body {
     Ask(Ask),
+    Install(Box<Install>),
     List(String),
     Card {
         id: Option<String>,
@@ -145,7 +148,7 @@ pub struct Dialog {
     fresh: bool,
 }
 
-enum Outcome {
+pub enum Outcome {
     Open,
     Cancel,
     Confirm,
@@ -158,6 +161,21 @@ impl Dialog {
             item: Some(item.clone()),
             body,
             fresh: true,
+        }
+    }
+
+    pub fn alone(body: Body) -> Self {
+        Self {
+            item: None,
+            body,
+            fresh: true,
+        }
+    }
+
+    pub fn install(&mut self) -> Option<&mut Install> {
+        match &mut self.body {
+            Body::Install(install) => Some(install),
+            _ => None,
         }
     }
 
@@ -218,6 +236,7 @@ impl Dialog {
     fn title(&self) -> &'static str {
         match &self.body {
             Body::Ask(ask) => ask.title,
+            Body::Install(install) => install.heading(),
             Body::List(_) => "kanban.addList",
             Body::Card { id: None, .. } => "kanban.newCard",
             Body::Card { .. } => "kanban.editCard",
@@ -239,7 +258,8 @@ impl Dialog {
 }
 
 pub fn show(app: &mut App) {
-    let Some(mut dialog) = app.dialog.take() else {
+    let waiting = || Some(Dialog::alone(Body::Ask(app.asks.pop_front()?)));
+    let Some(mut dialog) = app.dialog.take().or_else(waiting) else {
         return;
     };
     let text = app.text.clone();
@@ -305,6 +325,9 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome
     if let Body::Ask(question) = &dialog.body {
         return ask(ui, text, question);
     }
+    if let Body::Install(install) = &mut dialog.body {
+        return install_body(app, ui, install, text);
+    }
     let Some(item) = &dialog.item else {
         return Outcome::Cancel;
     };
@@ -317,7 +340,7 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome
         "kanban.listName"
     };
     match &mut dialog.body {
-        Body::Ask(_) => Outcome::Cancel,
+        Body::Ask(_) | Body::Install(_) => Outcome::Cancel,
         Body::Property { key, value, .. } => {
             let width = ui.available_width();
             let name = text.t("config.key");
@@ -577,14 +600,14 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome
     }
 }
 
-fn plain(ui: &mut Ui, message: &str) {
+pub fn plain(ui: &mut Ui, message: &str) {
     let line = RichText::new(message)
         .color(theme::TEXT_MID)
         .line_height(Some(21.0));
     ui.add(Label::new(line).wrap());
 }
 
-fn buttons(
+pub fn buttons(
     ui: &mut Ui,
     text: &I18n,
     confirm: &str,
@@ -595,7 +618,7 @@ fn buttons(
     choices(ui, text, (confirm, kind), None, ready, focus_cancel)
 }
 
-fn entered(ui: &Ui, field: &Response) -> bool {
+pub fn entered(ui: &Ui, field: &Response) -> bool {
     field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter))
 }
 
@@ -809,9 +832,11 @@ fn tags(app: &mut App, ui: &mut Ui, item: &Item, value: &mut String, text: &I18n
 
 fn confirm(app: &mut App, dialog: Dialog) {
     let Dialog { item, body, .. } = dialog;
-    if let Body::Ask(ask) = body {
-        return (ask.then)(app);
-    }
+    let body = match body {
+        Body::Ask(ask) => return (ask.then)(app),
+        Body::Install(install) => return app.confirm_install(*install),
+        body => body,
+    };
     let Some(item) = item else { return };
     let path = item.project.path.clone();
     let name = item.project.name.clone();
@@ -964,7 +989,7 @@ fn confirm(app: &mut App, dialog: Dialog) {
                 })
             });
         }
-        Body::Ask(_) | Body::Engine(None) | Body::Tags(_) | Body::Stats(_) => {}
+        Body::Ask(_) | Body::Install(_) | Body::Engine(None) | Body::Tags(_) | Body::Stats(_) => {}
     }
 }
 

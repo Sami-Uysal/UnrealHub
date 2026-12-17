@@ -12,8 +12,8 @@ use super::{
 use crate::{detect::compare_versions, library::Folders, paths};
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Popup, Rect,
-    Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
-    emath::GuiRounding as _, pos2, vec2,
+    Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, TextureHandle, Ui, Vec2,
+    WidgetInfo, emath::GuiRounding as _, pos2, vec2,
 };
 use egui_phosphor::regular as icon;
 use std::{
@@ -22,7 +22,7 @@ use std::{
 };
 
 const CARD_MIN: f32 = 220.0;
-const CARD_TEXT: f32 = 69.0;
+pub const CARD_TEXT: f32 = 69.0;
 const ROW: f32 = 68.0;
 const HEADING: f32 = 40.0;
 const SORTS: [(Sort, &str); 3] = [
@@ -453,7 +453,7 @@ fn nothing(app: &mut App, ui: &mut Ui) {
     }
 }
 
-enum Line<'a> {
+pub enum Line<'a> {
     Heading(&'a Option<String>, usize),
     Items(&'a [usize]),
 }
@@ -535,30 +535,34 @@ fn virtual_lines(
 }
 
 fn grid(app: &mut App, ui: &mut Ui, items: &[Item], shown: &[usize], selected: Option<&str>) {
+    let grouped = app.settings.sort == Sort::Engine;
+    let lines = |columns| lines(items, shown, grouped, columns);
+    cards(app, ui, "grid", lines, |app, ui, rect, index| {
+        let item = &items[index];
+        card(app, ui, rect, item, selected == Some(&item.key));
+    });
+}
+
+pub fn cards<'a>(
+    app: &mut App,
+    ui: &mut Ui,
+    id: &str,
+    lines: impl FnOnce(usize) -> Vec<Line<'a>>,
+    mut draw: impl FnMut(&mut App, &mut Ui, Rect, usize),
+) {
     let gap = theme::CARD_GAP;
     let width = ui.available_width() - SCROLL;
     let columns = ((width + gap) / (CARD_MIN + gap)).floor().max(1.0);
     let card_width = (width - gap * (columns - 1.0)) / columns;
     let height = (card_width * 131.0 / 240.0).round() + CARD_TEXT;
-    let grouped = app.settings.sort == Sort::Engine;
-    let lines = lines(items, shown, grouped, columns as usize);
-    virtual_lines(
-        app,
-        ui,
-        "grid",
-        &lines,
-        height,
-        gap,
-        |app, ui, rect, row| {
-            for (column, index) in row.iter().enumerate() {
-                let left = rect.left() + column as f32 * (card_width + gap);
-                let place = Rect::from_min_size(pos2(left, rect.top()), vec2(card_width, height))
-                    .round_ui();
-                let item = &items[*index];
-                card(app, ui, place, item, selected == Some(&item.key));
-            }
-        },
-    );
+    let lines = lines(columns as usize);
+    virtual_lines(app, ui, id, &lines, height, gap, |app, ui, rect, row| {
+        for (column, index) in row.iter().enumerate() {
+            let left = rect.left() + column as f32 * (card_width + gap);
+            let place = Rect::from_min_size(pos2(left, rect.top()), vec2(card_width, height));
+            draw(app, ui, place.round_ui(), *index);
+        }
+    });
 }
 
 fn list(app: &mut App, ui: &mut Ui, items: &[Item], shown: &[usize], selected: Option<&str>) {
@@ -591,6 +595,11 @@ fn base(app: &mut App, ui: &mut Ui, rect: Rect, item: &Item, selected: bool) -> 
         response.scroll_to_me(None);
     }
     response.context_menu(|ui| detail::menu(app, ui, item));
+    surface(ui, rect, &response, selected);
+    response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+pub fn surface(ui: &Ui, rect: Rect, response: &Response, selected: bool) {
     let fill = if selected {
         theme::CARD_SELECTED
     } else if response.hovered() {
@@ -599,10 +608,21 @@ fn base(app: &mut App, ui: &mut Ui, rect: Rect, item: &Item, selected: bool) -> 
         theme::CARD
     };
     ui.painter().rect_filled(rect, theme::RADIUS_CARD, fill);
-    response.on_hover_cursor(CursorIcon::PointingHand)
 }
 
-fn outline(ui: &Ui, rect: Rect, response: &Response, selected: bool) {
+pub fn card_image(ui: &Ui, rect: Rect, texture: Option<&TextureHandle>) -> Rect {
+    let image = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - CARD_TEXT));
+    let round = CornerRadius {
+        nw: theme::RADIUS_CARD,
+        ne: theme::RADIUS_CARD,
+        sw: 0,
+        se: 0,
+    };
+    picture(ui, image, texture, round);
+    image
+}
+
+pub fn outline(ui: &Ui, rect: Rect, response: &Response, selected: bool) {
     let line = if selected {
         ui.visuals().selection.stroke
     } else {
@@ -619,15 +639,8 @@ fn outline(ui: &Ui, rect: Rect, response: &Response, selected: bool) {
 
 fn card(app: &mut App, ui: &mut Ui, rect: Rect, item: &Item, selected: bool) {
     let response = base(app, ui, rect, item, selected);
-    let image = Rect::from_min_max(rect.min, pos2(rect.right(), rect.bottom() - CARD_TEXT));
     let texture = app.thumbs.get(ui.ctx(), &item.project);
-    let round = CornerRadius {
-        nw: theme::RADIUS_CARD,
-        ne: theme::RADIUS_CARD,
-        sw: 0,
-        se: 0,
-    };
-    picture(ui, image, texture.as_ref(), round);
+    let image = card_image(ui, rect, texture.as_ref());
     outline(ui, rect, &response, selected);
     let favorite = app.data.favorites.contains(&item.key);
     if favorite || response.hovered() || ui.rect_contains_pointer(rect) {

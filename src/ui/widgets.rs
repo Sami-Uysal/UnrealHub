@@ -229,10 +229,18 @@ pub fn menu_item(ui: &mut Ui, icon: &str, text: &str, color: Color32) -> bool {
 }
 
 pub fn choice(ui: &mut Ui, selected: bool, text: &str) -> bool {
-    marked(ui, selected, text, None)
+    choice_row(ui, selected, text, None, false)
 }
 
 pub fn marked(ui: &mut Ui, selected: bool, text: &str, mark: Option<&str>) -> bool {
+    choice_row(ui, selected, text, mark, true)
+}
+
+pub fn noted(ui: &mut Ui, selected: bool, text: &str, note: Option<&str>) -> bool {
+    choice_row(ui, selected, text, note, false)
+}
+
+fn choice_row(ui: &mut Ui, selected: bool, text: &str, mark: Option<&str>, dot: bool) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
     let enabled = ui.is_enabled();
     let name = mark.map_or(text.to_string(), |mark| format!("{text}, {mark}"));
@@ -250,6 +258,15 @@ pub fn marked(ui: &mut Ui, selected: bool, text: &str, mark: Option<&str>) -> bo
     } else {
         (Weight::Regular, theme::TEXT_MID)
     };
+    let mut width = rect.width() - 44.0;
+    let center = pos2(rect.right() - 18.0, rect.center().y);
+    if let Some(note) = mark.filter(|_| !dot) {
+        let at = pos2(rect.right() - 12.0, center.y);
+        let small = font(theme::SMALL, Weight::Regular);
+        let anchor = Align2::RIGHT_CENTER;
+        width =
+            text_at(ui, at, anchor, note, small, theme::SUCCESS, 140.0).left() - rect.left() - 24.0;
+    }
     text_at(
         ui,
         pos2(rect.left() + 12.0, rect.center().y),
@@ -257,11 +274,12 @@ pub fn marked(ui: &mut Ui, selected: bool, text: &str, mark: Option<&str>) -> bo
         text,
         font(theme::BODY, weight),
         color,
-        rect.width() - 44.0,
+        width,
     );
-    let center = pos2(rect.right() - 18.0, rect.center().y);
     if mark.is_some() {
-        ui.painter().circle_filled(center, 4.0, theme::FAVORITE);
+        if dot {
+            ui.painter().circle_filled(center, 4.0, theme::FAVORITE);
+        }
     } else if selected {
         icon_at(ui, center, icon::CHECK, 16.0, ui.visuals().hyperlink_color);
     }
@@ -367,6 +385,11 @@ pub fn input(ui: &mut Ui, value: &mut String, hint: &str, width: f32) -> Respons
 
 pub fn named_input(ui: &mut Ui, id: Id, value: &mut String, name: &str, width: f32) -> Response {
     field(ui, TextEdit::singleline(value).id(id), "", width).accessible_name(name)
+}
+
+pub fn secret_input(ui: &mut Ui, id: Id, value: &mut String, name: &str, width: f32) -> Response {
+    let edit = TextEdit::singleline(value).id(id).password(true);
+    field(ui, edit, "", width).accessible_name(name)
 }
 
 pub fn input_area(ui: &mut Ui, value: &mut String, hint: &str, rows: usize) -> Response {

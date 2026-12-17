@@ -290,6 +290,30 @@ impl Store {
         Ok(Some(target))
     }
 
+    pub fn set_aside(&self, name: &str) -> Result<Option<PathBuf>, Error> {
+        macro_rules! named {
+            ($($file:ident),*) => {
+                match name {
+                    $(_ if name == $file.name => self.set_aside_corrupt(&$file),)*
+                    _ => Ok(None),
+                }
+            };
+        }
+        named!(
+            CONFIG,
+            PROJECTS,
+            FAVORITES,
+            TAGS,
+            NOTES,
+            KANBAN,
+            SIZES,
+            VAULT,
+            FAB_LIBRARY,
+            EXCLUDED,
+            EXCLUDED_PLUGIN
+        )
+    }
+
     fn guard(&self) -> MutexGuard<'_, ()> {
         self.lock
             .lock()

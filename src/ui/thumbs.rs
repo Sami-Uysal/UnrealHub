@@ -1,4 +1,7 @@
-use crate::detect::{Project, Thumbnail};
+use crate::{
+    detect::{Cancel, Project, Thumbnail},
+    epic::Epic,
+};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use eframe::egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use image::{ImageReader, Limits, imageops::FilterType};
@@ -23,13 +26,59 @@ struct Slot {
     used: u64,
 }
 
-type Request = (u64, Thumbnail);
+enum Source {
+    Known(Thumbnail),
+    Web(Arc<Epic>, String),
+}
+
+type Request = (u64, Source);
 type Answer = (u64, Option<ColorImage>);
+
+struct Web {
+    requests: Sender<Request>,
+    stop: Cancel,
+}
 
 pub struct Thumbs {
     slots: HashMap<u64, Slot>,
     requests: Sender<Request>,
+    sender: Sender<Answer>,
     answers: Receiver<Answer>,
+    web: Option<Web>,
+}
+
+fn workers(count: usize, sender: &Sender<Answer>, ctx: &Context, stop: &Cancel) -> Sender<Request> {
+    let (requests, queue) = channel::<Request>();
+    let queue = Arc::new(Mutex::new(queue));
+    for _ in 0..count {
+        let (queue, sender) = (queue.clone(), sender.clone());
+        let (ctx, stop) = (ctx.clone(), stop.clone());
+        thread::spawn(move || {
+            loop {
+                let next = queue.lock().unwrap_or_else(PoisonError::into_inner).recv();
+                let Ok((key, source)) = next else { break };
+                if stop.is_cancelled() || sender.send((key, open(&source))).is_err() {
+                    break;
+                }
+                ctx.request_repaint();
+            }
+        });
+    }
+    requests
+}
+
+fn open(source: &Source) -> Option<ColorImage> {
+    match source {
+        Source::Known(thumbnail) => load(thumbnail),
+        Source::Web(epic, url) => {
+            let path = epic.picture(url).ok()?;
+            let image = load(&Thumbnail::File(path.clone()));
+            if image.is_none() {
+                let _ = fs::remove_file(path);
+            }
+            image
+        }
+    }
 }
 
 pub fn key(thumbnail: &Thumbnail) -> u64 {
@@ -46,26 +95,33 @@ pub fn key(thumbnail: &Thumbnail) -> u64 {
 
 impl Thumbs {
     pub fn new(ctx: &Context) -> Self {
-        let (requests, queue) = channel::<Request>();
         let (sender, answers) = channel();
-        let queue = Arc::new(Mutex::new(queue));
-        for _ in 0..2 {
-            let (queue, sender, ctx) = (queue.clone(), sender.clone(), ctx.clone());
-            thread::spawn(move || {
-                loop {
-                    let next = queue.lock().unwrap_or_else(PoisonError::into_inner).recv();
-                    let Ok((key, thumbnail)) = next else { break };
-                    if sender.send((key, load(&thumbnail))).is_err() {
-                        break;
-                    }
-                    ctx.request_repaint();
-                }
-            });
-        }
         Self {
             slots: HashMap::new(),
-            requests,
+            requests: workers(2, &sender, ctx, &Cancel::default()),
+            sender,
             answers,
+            web: None,
+        }
+    }
+
+    pub fn web(&mut self, ctx: &Context, epic: &Arc<Epic>, url: &str) -> Option<TextureHandle> {
+        let mut hasher = DefaultHasher::new();
+        url.hash(&mut hasher);
+        let (epic, sender) = (epic.clone(), &self.sender);
+        let web = self.web.get_or_insert_with(|| {
+            let stop = Cancel::default();
+            let requests = workers(4, sender, ctx, &stop);
+            Web { requests, stop }
+        });
+        let source = || Source::Web(epic, url.to_string());
+        slot(&mut self.slots, &web.requests, ctx, hasher.finish(), source)
+    }
+
+    pub fn leave_web(&mut self) {
+        if let Some(web) = self.web.take() {
+            web.stop.cancel();
+            self.slots.clear();
         }
     }
 
@@ -80,17 +136,8 @@ impl Thumbs {
         key: u64,
         thumbnail: &Thumbnail,
     ) -> Option<TextureHandle> {
-        let slot = self.slots.entry(key).or_insert(Slot {
-            texture: None,
-            fresh: false,
-            used: 0,
-        });
-        slot.used = ctx.cumulative_pass_nr();
-        if !slot.fresh {
-            slot.fresh = true;
-            let _ = self.requests.send((key, thumbnail.clone()));
-        }
-        slot.texture.clone()
+        let source = || Source::Known(thumbnail.clone());
+        slot(&mut self.slots, &self.requests, ctx, key, source)
     }
 
     pub fn poll(&mut self, ctx: &Context) {
@@ -123,6 +170,26 @@ impl Thumbs {
             slot.fresh = false;
         }
     }
+}
+
+fn slot(
+    slots: &mut HashMap<u64, Slot>,
+    requests: &Sender<Request>,
+    ctx: &Context,
+    key: u64,
+    source: impl FnOnce() -> Source,
+) -> Option<TextureHandle> {
+    let slot = slots.entry(key).or_insert(Slot {
+        texture: None,
+        fresh: false,
+        used: 0,
+    });
+    slot.used = ctx.cumulative_pass_nr();
+    if !slot.fresh {
+        slot.fresh = true;
+        let _ = requests.send((key, source()));
+    }
+    slot.texture.clone()
 }
 
 fn load(thumbnail: &Thumbnail) -> Option<ColorImage> {

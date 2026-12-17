@@ -13,6 +13,8 @@ pub enum Pick {
     Project,
     Image,
     Backup(Box<Item>),
+    Vault,
+    NewFolder,
 }
 
 pub fn run(store: Store) -> Result<(), String> {
@@ -99,6 +101,26 @@ pub fn open(app: &mut App, frame: &eframe::Frame, pick: Pick) {
             done(move |app| {
                 if let Some(path) = path {
                     app.change_list(move |store| store.add_folder(kind, &path).map(drop))
+                }
+            })
+        }),
+        Pick::Vault => app.start("pick", None, move |_| {
+            let title = text.t("marketplace.chooseVault");
+            let path = dialog.set_title(title).pick_folder();
+            done(move |app| {
+                if let Some(path) = path {
+                    app.set_vault(path);
+                }
+            })
+        }),
+        Pick::NewFolder => app.start("pick", None, move |_| {
+            let title = text.t("marketplace.chooseFolder");
+            let path = dialog.set_title(title).pick_folder();
+            done(move |app| {
+                if let (Some(path), Some(dialog)) = (path, &mut app.dialog)
+                    && let Some(install) = dialog.install()
+                {
+                    install.set_folder(path);
                 }
             })
         }),

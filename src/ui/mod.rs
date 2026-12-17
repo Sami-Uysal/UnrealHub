@@ -6,6 +6,7 @@ mod dialogs;
 mod engines;
 mod format;
 mod history;
+mod market;
 mod projects;
 mod settings;
 mod state;
@@ -38,7 +39,7 @@ use eframe::egui::{
 use egui_phosphor::regular as icon;
 use state::{Data, Item, Prelude, Reply, ScanCache, Settings, Writer, size_key};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -53,6 +54,7 @@ const SCROLL: f32 = 12.0;
 enum Screen {
     Projects,
     Engines,
+    Market,
     Settings,
     Board,
     History,
@@ -64,15 +66,17 @@ impl Screen {
         matches!(self, Self::Board | Self::History | Self::Config)
     }
 
-    const MENU: [(Self, &'static str, &'static str); 2] = [
+    const MENU: [(Self, &'static str, &'static str); 3] = [
         (Self::Projects, icon::SQUARES_FOUR, "sidebar.projects"),
         (Self::Engines, icon::ENGINE, "sidebar.engines"),
+        (Self::Market, icon::CUBE, "sidebar.marketplace"),
     ];
 
     fn count(self, app: &App) -> Option<usize> {
         match self {
             Self::Projects => Some(app.projects.len()),
             Self::Engines => Some(app.engines.len()),
+            Self::Market => Some(app.market.waiting()).filter(|count| *count > 0),
             _ => None,
         }
     }
@@ -81,6 +85,7 @@ impl Screen {
         match self {
             Self::Projects => projects::show(app, ui),
             Self::Engines => engines::show(app, ui),
+            Self::Market => market::show(app, ui),
             Self::Settings => settings::show(app, ui),
             Self::Board => board::show(app, ui),
             Self::History => history::show(app, ui),
@@ -108,11 +113,14 @@ impl Task {
     }
 }
 
+type Offer = (&'static str, Done);
+
 struct Notice {
     text: String,
     detail: String,
     error: bool,
     until: f64,
+    action: Option<Offer>,
 }
 
 #[derive(Clone)]
@@ -143,12 +151,14 @@ struct App {
     git: HashMap<String, Result<git::Status, Error>>,
     tasks: Vec<Task>,
     notices: Vec<Notice>,
+    damaged: BTreeSet<String>,
     writer: Writer,
     thumbs: thumbs::Thumbs,
     screen: Screen,
     project: Option<Item>,
     history: history::View,
     config: config::View,
+    market: market::Market,
     view: projects::View,
     engine: Option<PathBuf>,
     focus_search: bool,
@@ -156,6 +166,7 @@ struct App {
     sheet: bool,
     sections: settings::Sections,
     dialog: Option<dialogs::Dialog>,
+    asks: VecDeque<dialogs::Ask>,
     pick: Option<desktop::Pick>,
     tray: Option<desktop::Tray>,
     quitting: bool,
@@ -196,12 +207,14 @@ impl App {
             git: HashMap::new(),
             tasks: Vec::new(),
             notices: Vec::new(),
+            damaged: BTreeSet::new(),
             writer: Writer::new(store.clone(), ctx.clone()),
             thumbs: thumbs::Thumbs::new(ctx),
             screen: Screen::Projects,
             project: None,
             history: history::View::default(),
             config: config::View::default(),
+            market: market::Market::default(),
             view: projects::View::default(),
             engine: None,
             focus_search: false,
@@ -209,6 +222,7 @@ impl App {
             sheet: false,
             sections: settings::Sections::default(),
             dialog: None,
+            asks: VecDeque::new(),
             pick: None,
             tray: None,
             quitting: false,
@@ -219,7 +233,7 @@ impl App {
             environment,
         };
         app.apply_look();
-        for error in std::mem::take(&mut app.data.errors) {
+        for error in app.data.errors.clone() {
             app.fail(&error);
         }
         if app.environment.scan {
@@ -261,23 +275,70 @@ impl App {
     }
 
     fn notify(&mut self, text: String, detail: String, error: bool) {
-        let seconds = if error { 20.0 } else { 6.0 };
+        self.notify_with(text, detail, error, None);
+    }
+
+    fn notify_with(&mut self, text: String, detail: String, error: bool, action: Option<Offer>) {
+        let seconds = match (&action, error) {
+            (Some(_), _) => f64::INFINITY,
+            (None, true) => 20.0,
+            (None, false) => 6.0,
+        };
         self.notices
             .retain(|notice| (&notice.text, &notice.detail) != (&text, &detail));
         if self.notices.len() >= 3 {
-            self.notices.remove(0);
+            let plain = |notice: &Notice| notice.action.is_none();
+            let oldest = self.notices.iter().position(plain);
+            self.notices.remove(oldest.unwrap_or(0));
         }
         self.notices.push(Notice {
             text,
             detail,
             error,
             until: now() + seconds * 1000.0,
+            action,
         });
         self.ctx.request_repaint();
     }
 
+    fn offer_aside(&mut self, text: String, name: String) {
+        self.damaged.insert(name);
+        self.notices.retain(|notice| notice.text != text);
+        let mut lines: Vec<_> = self.damaged.iter().cloned().collect();
+        lines.push(self.t("data.setAsideDesc"));
+        let action: Done = Box::new(Self::set_aside);
+        let action = Some(("data.setAside", action));
+        self.notify_with(text, lines.join("\n"), true, action);
+    }
+
+    fn set_aside(&mut self) {
+        let names = std::mem::take(&mut self.damaged);
+        let store = self.store.clone();
+        self.start("set-aside", None, move |_| {
+            let mut kept = Vec::new();
+            for name in names {
+                kept.extend(store.set_aside(&name)?);
+            }
+            done(move |app| {
+                let names = kept.iter().filter_map(|path| path.file_name());
+                let names: Vec<_> = names.map(|name| name.to_string_lossy()).collect();
+                let message = app.t("data.setAsideDone");
+                app.notify(message, names.join("\n"), false);
+                app.writer.reload();
+                if app.environment.scan {
+                    app.rescan();
+                }
+            })
+        });
+    }
+
     fn fail(&mut self, error: &Error) {
         let text = self.t(&error.code.key());
+        if error.code == Code::StoreCorrupt
+            && let Some(name) = error.path.file_name()
+        {
+            return self.offer_aside(text, name.to_string_lossy().into_owned());
+        }
         if error.code == Code::Cancelled {
             self.notify(text, String::new(), false);
         } else {
@@ -499,13 +560,21 @@ impl App {
         }
         while let Some(reply) = self.writer.poll() {
             match reply {
-                Reply::Loaded(_, data) => self.data = *data,
+                Reply::Loaded(_, data) => {
+                    let before = std::mem::replace(&mut self.data, *data);
+                    if self.data.errors != before.errors {
+                        for error in self.data.errors.clone() {
+                            self.fail(&error);
+                        }
+                    }
+                }
                 Reply::Failed(error) => {
                     self.fail(&error);
                     self.writer.reload();
                 }
             }
         }
+        self.poll_downloads();
         self.thumbs.poll(&self.ctx);
         let time = now();
         self.notices.retain(|notice| notice.until > time);
@@ -521,7 +590,8 @@ impl App {
         if self.scanning || !self.tasks.is_empty() {
             self.ctx.request_repaint_after(Duration::from_millis(100));
         }
-        if self.quitting && !self.tasks.iter().any(Task::must_finish) {
+        let busy = self.market.working() || self.tasks.iter().any(Task::must_finish);
+        if self.quitting && !busy {
             self.writer.finish();
             self.ctx.send_viewport_cmd(ViewportCommand::Visible(false));
             self.ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -533,6 +603,7 @@ impl App {
         self.project_scan.cancel();
         self.engine_scan.cancel();
         self.scanning = false;
+        self.market.stop();
         for task in &mut self.tasks {
             task.job.cancel();
             task.cancelled = true;
@@ -545,10 +616,16 @@ impl App {
     }
 
     fn enter(&mut self, screen: Screen) {
+        if self.screen == Screen::Market {
+            self.leave_market();
+        }
         self.screen = screen;
         self.sheet = false;
         self.history = history::View::default();
         self.close_config();
+        if screen == Screen::Market {
+            self.load_market();
+        }
     }
 
     fn open_page(&mut self, screen: Screen, item: &Item) {
@@ -749,17 +826,20 @@ impl App {
             ui.input_mut(|input| input.consume_key(modifiers, key))
         };
         if pressed(Modifiers::COMMAND, Key::F) || pressed(Modifiers::COMMAND, Key::K) {
-            if self.screen == Screen::Config {
-                self.config.focus = true;
-            } else {
-                self.go(Screen::Projects);
-                self.focus_search = true;
+            match self.screen {
+                Screen::Config => self.config.focus = true,
+                Screen::Market => self.market.focus_search(),
+                _ => {
+                    self.go(Screen::Projects);
+                    self.focus_search = true;
+                }
             }
         }
         if pressed(Modifiers::NONE, Key::F5) {
             match (self.screen, self.project.clone()) {
                 (Screen::History, Some(item)) => self.refresh_git(&item.key),
                 (Screen::Config, _) => self.go(Screen::Config),
+                (Screen::Market, _) => self.refresh_market(),
                 _ if !self.scanning => self.rescan(),
                 _ => {}
             }
@@ -827,6 +907,7 @@ impl App {
             .shadow(self.ctx.global_style().visuals.popup_shadow)
             .inner_margin(Margin::symmetric(14, 10));
         let mut closed = None;
+        let mut accepted = false;
         let lift = if self.config.unsaved() > 0 {
             config::BAR
         } else {
@@ -905,6 +986,14 @@ impl App {
                                         theme::TEXT_MID,
                                     );
                                 }
+                                if let Some((name, _)) = notice.action {
+                                    let name = text.t(name);
+                                    let size = vec2(0.0, 34.0);
+                                    if button(ui, Kind::Primary, None, name, size).clicked() {
+                                        closed = Some(index);
+                                        accepted = true;
+                                    }
+                                }
                             });
                             let name = text.t("common.close");
                             let size = vec2(30.0, 30.0);
@@ -916,8 +1005,11 @@ impl App {
                     });
                 }
             });
-        if let Some(index) = closed {
-            self.notices.remove(index);
+        if let Some(index) = closed
+            && let Some((_, action)) = self.notices.remove(index).action
+            && accepted
+        {
+            action(self);
         }
     }
 
@@ -1042,6 +1134,7 @@ impl eframe::App for App {
                 task.job.wait();
             }
         }
+        self.market.wait();
         self.writer.finish();
     }
 
