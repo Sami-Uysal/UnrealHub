@@ -1,6 +1,33 @@
 # Değişiklik günlüğü
 
-## 1.6.2
+## 2.0.0 (yayınlanmadı)
+
+Uygulama Rust ile baştan yazıldı; Electron kalktı.
+
+Yeni:
+
+- Projenin yanında motorunu, görevlerini, notunu ve bakım işlemlerini gösteren ayrıntı paneli.
+- Projenin motorunu değiştirme. `.uproject` dosyasının yedeği önce alınır.
+- Git deposu oluşturma, değişen dosyaların listesi, dala göre süzme.
+- Fab kütüphanesi: indirme, duraklatma, sıraya koyma, projeye kurma, çakışan dosyalar için soru ve yedek. Gerçek hesapla henüz denenmedi.
+- Güncelleme günde bir kez aranır ve yalnız onayla indirilir. Dosyanın boyutu ve SHA-256 özeti kurulumdan önce denetlenir.
+- Gizlenen projeyi geri getirme ve bozuk veri dosyasını kenara alma.
+- Kurulum yapmadan çalışan tek dosyalık sürüm.
+
+Değişen:
+
+- Kurulum programı yönetici izni istemez, 1.6.x sürümünü kaldırıp aynı klasöre kurar. Notlar, etiketler, görevler ve ayarlar kalır; ilk yazmadan önce `backup-before-2.0` klasörüne kopyalanır.
+- Epic oturumu düz metin yerine Windows'un şifrelemesiyle saklanır.
+- Silinen proje yalnız geri dönüşüm kutusuna gider.
+- Gizlenen projeler ve bulunan motorlar Flow Launcher eklentisine de yansır.
+
+Kalkan:
+
+- Linux ve macOS paketleri. Bu sistemlerde son sürüm 1.6.1.
+- Sıkışık görünüm ve arka plan efekti ayarları.
+- Mağazada tarihe göre sıralama.
+
+## 1.6.2 (yayınlanmadı)
 
 - Epic Games Launcher V2 ile kurulan motorlar, klasör eklemeden bulunur. Kaynaklar: launcher'ın motor listesi, Windows kayıt defteri ve eski `LauncherInstalled.dat`.
 - Argümanla başlatılan proje, kendi sürümündeki motorla açılır. Önceden motor klasörü doğrudan eklenmişse sürüme bakılmıyordu.

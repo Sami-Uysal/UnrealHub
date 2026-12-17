@@ -1,96 +1,73 @@
 # UnrealHub
-**The Lightweight, Open-Source Alternative to Epic Games Launcher for Unreal Engine Developers.**
 
-[TR](README.md) | **EN** | [中文](README_ZH.md) | 🌐 **[Website](https://unrealhub.samiuysal.me)**
+[TR](README.md) | **EN** | [中文](README_ZH.md)
 
-Tired of waiting for the Epic Games Launcher to open just to start your project? **UnrealHub** is a lightning-fast, bloat-free desktop application designed specifically to manage your Unreal Engine projects and engines seamlessly.
+An open-source desktop app that manages your Unreal Engine projects and engine versions in one window. It finds a project, starts it with the right engine and handles its upkeep without opening the Epic Games Launcher.
 
-![UnrealHub Screenshot](github-assets/projects-main.png)
+![Projects screen](docs/screens/projects-en.png)
 
-## Epic Games Launcher vs. UnrealHub
+Version 2.0 is a full rewrite in Rust, without Electron or a bundled browser. On the development PC, with 300 sample projects, the first frame was ready in 219-266 ms and memory use stayed around 100 MB. The app collects no usage data.
 
-| Feature | Epic Games Launcher | UnrealHub |
-|---------|---------------------|-----------|
-| **Launch Speed** | ~10-15 Seconds | **< 1 Second** |
-| **Focus** | Store & Games | **Purely Your Projects** |
-| **Telemetry/Tracking**| Yes | **No (Open Source)** |
-| **Offline Mode** | Clunky | **Native** |
+## What it does
 
-## Why UnrealHub?
+**Projects.** Scans the folders you choose and shows projects as cards or a list. Filters by engine version, tag and favorites. Copies a project, clears its cache, makes a zip backup, switches its engine or moves it to the recycle bin.
 
-- **Instant Launch:** View all your UE projects and launch them with a single click.
-- **Bloat-Free:** No storefronts, no ads, no background tracking.
-### Engine Management
-Automatically detects installed Unreal Engine versions. View and manage your engines in one place.
+**Engines.** Finds Unreal versions installed through Epic and those built from source.
 
-<img src="github-assets/engine-versions.png" width="700">
+<img src="docs/screens/engines-en.png" width="700" alt="Engines screen">
 
-### Advanced Project Management
-Automatically calculate and display the actual disk size of each project. Use the Context Menu to clone, delete, or clean `Saved`/`Intermediate` cache folders, or create smart **.zip backups** to save space directly from the app.
+**Notes and task board.** Each project has its own note and a drag-and-drop task board.
 
-<img src="github-assets/context-menu.png" width="700">
+<img src="docs/screens/board-en.png" width="700" alt="Task board">
 
-### Customization & Tags
-Change project names, and cover images to customize the look of your projects.
-<img src="github-assets/edit-project.png" width="700">
+**Git.** Shows commit history, branches and changed files. Commits with one button, or creates a repository with a `.gitignore` made for Unreal. Git must be installed.
 
-Create your own organization logic by adding Tags to your projects.
-<img src="github-assets/tag-system.png" width="700">
+<img src="docs/screens/git-en.png" width="700" alt="Git history">
 
-### Power User Tools
+**Configuration and plugins.** Edits files such as `DefaultEngine.ini` and the project's plugins without starting the editor.
 
-**Project Notes (Markdown)**
-Jot down ideas, to-dos, and project details directly into the built-in notes panel.
-<img src="github-assets/project-notes.png" width="700">
+<img src="docs/screens/config-en.png" width="700" alt="Configuration screen">
 
-**Task Board (Kanban)**
-Built-in drag-and-drop task board to manage your project tasks directly in the launcher.
-<img src="github-assets/task-board.png" width="700">
-
-**Git Integration**
-Visualize commit history and branches seamlessly within the app.
-<img src="github-assets/git-history.png" width="700">
-
-**Plugin & Config Editor**
-Comprehensive built-in editor to enable/disable `.uproject` plugins or edit settings like `DefaultEngine.ini` without opening the engine!
-<img src="github-assets/ini-editor.png" width="700">
+**Store.** Lists the Fab library of your Epic account, downloads a package and installs it into a project. This part has not been tried with a real account yet. It relies on unofficial Epic endpoints and may stop working if Epic changes them.
 
 ## Installation
 
-Ready to speed up your workflow? 
+Requires 64-bit Windows 10 or 11. The [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) page has two files:
 
-**[Download the latest `.exe` from Releases](https://github.com/Sami-Uysal/UnrealHub/releases)** 
+- `UnrealHub-Setup-<version>.exe` installs for your account only, needs no administrator rights and receives updates from inside the app.
+- `UnrealHub-Portable-<version>.exe` is a single file that runs without installation. It tells you about a new version, and you replace the file yourself.
 
-*One-click installation: Download and start using it in seconds!*
+The programs are not signed, so Windows may warn about an unknown publisher. You can compare your download with `SHA256SUMS.txt`.
 
-## Flow Launcher Integration
-Boost your productivity even further! Use our official **[Flow Launcher Plugin](https://github.com/Sami-Uysal/Flow.Launcher.Plugin.UnrealHub)** to search and launch any Unreal Engine project straight from your keyboard (`Alt + Space`).
+You can install over 1.6.x: the old program is removed, while your projects, notes and settings stay. There is no Linux or macOS package of 2.0; the last version for those systems is 1.6.1.
+
+Your data lives in `%APPDATA%\unreal-hub` and is not deleted when you uninstall.
+
+## Flow Launcher
+
+The [Flow Launcher plugin](https://github.com/Sami-Uysal/Flow.Launcher.Plugin.UnrealHub) searches and opens projects from the keyboard.
 
 ## Development
 
-<details>
-<summary>Click to view development instructions</summary>
+Requires Rust 1.100 and the Visual Studio C++ build tools.
 
-```bash
-cd legacy
-
-# Install dependencies
-npm install
-
-# Run in development mode
-npm run dev
-
-# Build for distribution
-npm run build
+```powershell
+cargo run
+cargo test
 ```
 
-The installer is created in the `legacy/release/` folder.
+To build the installer and the portable file into `target/dist` (PowerShell 7):
 
-**Technologies Used:** Electron, React + TypeScript, Vite, TailwindCSS
-</details>
+```powershell
+pwsh packaging/build.ps1
+```
+
+The old Electron version stays in `legacy/` for comparison only.
 
 ## Translations
-Adding a language needs no code, just one file in `locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
+
+A new language needs no code, just one file in `locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
 
 ## License
-This project is open-source and free to use.
+
+[MIT](LICENSE). Every release includes `THIRD-PARTY-LICENSES.txt` with the licenses of the libraries, font and icons it uses.

@@ -114,7 +114,7 @@ Tek crate, repo kökünde (`Cargo.toml`, `src/`, `locales/`). Eski Electron uygu
 - Veri: `%APPDATA%\unreal-hub\` ve mevcut JSON biçimi aynen kalır. İlk açılışta yedek, yazma geçici dosya + yeniden adlandırma ile.
 - Git: bugünkü gibi kurulu `git` çağrılır.
 - Epic girişi: sistem tarayıcısı + kod yapıştırma. Token Windows DPAPI ile saklanır; eski düz metin dosya taşınıp silinir.
-- Güncelleme: GitHub Releases, imzalı paket. 1.6.1 kullanıcıları için sürüme `latest.yml` ve sessiz kurulumu destekleyen NSIS paketi eklenir; eski uygulama 2.0'ı normal güncelleme olarak alır. Bu geçiş yayından önce gerçek 1.6.1 kurulumunda denenir.
+- Güncelleme: GitHub Releases, SHA-256 denetimi; imza henüz yok (`docs/RELEASE.md`, "İmza"). 1.6.1 kullanıcıları için sürüme `latest.yml` ve sessiz kurulumu destekleyen NSIS paketi eklenir; eski uygulama 2.0'ı normal güncelleme olarak alır. Bu geçiş yayından önce gerçek 1.6.1 kurulumunda denenir.
 - Diller: tr, en, zh-CN. `legacy/src/locales/*.json` dosyaları kökteki `locales/` klasörüne alınır ve derlemede gömülür; dosya adı dil kodu, `language` alanı görünen addır, eksik anahtar İngilizce gösterilir. Çekirdek hata metni değil hata kodu döndürür. Inter'de olmayan harfler için sistem yazı tipi yüklenir (Çince için Microsoft YaHei). Sağdan sola yazılan diller egui'de desteklenmediği için kapsam dışı.
 - Korunan davranışlar: tepsi, tek örnek, artımlı tarama ve PR #1 ile gelen sürüm grupları.
 
@@ -164,7 +164,9 @@ Konseptler FigCraft'ta çizilir, biri seçilmeden arayüz kodu yazılmaz. Erişi
 | 4 | Kurulum, güncelleme, CI; 1.6.1'den geçiş denemesi; Electron kodunun silinmesi | 2.0.0-beta kurulur ve güncellenir |
 | 5 | Site | Yeni ekranlarla yayında |
 
-Windows ilk yayın şartıdır. Linux ve macOS paketleri bugün var olduğu için CI'da korunur, 2.0 kararlı sürümden önce denenir.
+Faz 4 durumu (2026-12-17): paket, güncelleyici, CI ve belgeler hazır. Kalan: gerçek 1.6.1 kurulumundan geçiş, beta yayını ve beta üzerinden güncelleme (`docs/RELEASE.md`); kararlı sürümden sonra `legacy/` silinir.
+
+Windows ilk yayın şartıdır. Linux ve macOS için 2.0 paketi hazırlanmaz: kod bu sistemlerde hiç derlenmedi. Önceki karar bu paketlerin CI'da korunmasıydı; 1.6.1 bu sistemlerdeki son sürüm olarak kalır.
 
 ## Eşdeğerlik listesi
 

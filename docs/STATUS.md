@@ -6,18 +6,18 @@ Son güncelleme: 2026-12-17
 
 - Karar: masaüstü uygulaması saf Rust, egui ile yazılacak. Plan: `docs/plans/2026-12-16-rust-redesign.md`.
 - Çalışma dalı `rust-2.0` (yerel, gönderilmedi). Electron uygulaması `legacy/` içine taşındı ve donduruldu; Rust uygulaması kökte (`Cargo.toml`, `src/`, `locales/`). "Faz 0" ve "Bilinen sorunlar" bölümleri Electron sürümünü anlatır, oradaki yollar `legacy/` altındadır.
-- `release.yml` `v*` etiketinde hâlâ `legacy/` içindeki Electron'u yayınlar; Rust paketi hazır olunca değişmeli.
+- Faz 4 hazırlandı: kurulum programı, taşınabilir exe, uygulama içi güncelleme, CI, belgeler. Hiçbir şey yayınlanmadı. Sıradaki adım kullanıcıda: `docs/RELEASE.md` (elle deneme, beta, kararlı sürüm) ve `docs/EPIC-TEST.md`.
 - Faz 0 (Electron 1.6.2) kodu `rust-2.0` dalında commit edildi; yayın yapılmadı. `tsc`, tarama/sürüm/tepsi betikleri ve `vite build` geçiyor. Uygulama açılarak denenmedi, kurulum paketi üretilmedi.
 - Faz 1: Seçenek 3 (kartlar ve ayrıntı paneli) seçildi, yedi ekran çizildi.
 - Faz 2, birinci bölüm bitti: kökte `unreal-hub` 2.0.0-alpha.1 crate'i; `store` (veri dosyaları), `detect` (motor ve proje algılama), `i18n`.
 - Faz 2, ikinci bölüm bitti: proje işlemleri, git, INI, eklentiler, not ve kanban, yedek. Arayüz yok.
 - Faz 2b çekirdeği yazıldı: Epic girişi, Fab kütüphanesi, manifest, indirme, projeye kurma. Yalnız sahte sunucuyla denendi; girişli deneme kullanıcıda, adımlar `docs/EPIC-TEST.md` içinde.
-- Faz 3 yazıldı: pencere, Projeler, Motorlar, Ayarlar, tepsi, görev panosu, git geçmişi, yapılandırma (INI ve eklentiler), mağaza. Mağaza yalnız sahte sunucuyla denendi. Sırada kurulum paketi, güncelleyici ve CI.
-- Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `cargo test locale`. CI (`check.yml`) şimdilik yalnız `legacy/` dosyalarını denetler.
+- Faz 3 yazıldı: pencere, Projeler, Motorlar, Ayarlar, tepsi, görev panosu, git geçmişi, yapılandırma (INI ve eklentiler), mağaza. Mağaza yalnız sahte sunucuyla denendi.
+- Yerelleştirme: tr, en, zh-CN tam. Yeni dil = `locales/<kod>.json`. Rehber `docs/TRANSLATING.md`, kontrol `cargo test locale`. Dil dosyalarında eski uygulamadan kalan ve kullanılmayan yaklaşık 50 anahtar duruyor.
 
 ## Rust çekirdeği
 
-- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (98 test). `-- --ignored` ile ayrıca çalışan 9 test: ekranları PNG'ye çizen beş `render_screens...`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
+- Kontrol: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (107 test). `-- --ignored` ile ayrıca çalışan 10 test: GitHub'a girişsiz bağlanan `public_releases_answer`, ekranları PNG'ye çizen beş `render_screens...`, geri dönüşüm kutusunu deneyen ikisi, bu makinedeki manifestleri okuyan `reads_local_manifests`, girişsiz Epic ve Fab adreslerine bağlanan `public_addresses_answer`.
 - Penceresiz deneme, yalnız okur: `unreal-hub scan engines|projects [--data-dir KLASÖR]`, `unreal-hub engine plugins KLASÖR`, `unreal-hub project size|stats|plugins|configs|git|log DOSYA.uproject`.
 - Bu makinede release derlemesiyle süre (10 tekrar, dosya önbelleği sıcak): motorlar 3-7 ms (3 motor), projeler 9-17 ms (6 proje). İlk çalıştırmada 29 ms ve 70 ms.
 - İlk yazmadan önce JSON dosyaları `backup-before-2.0/` klasörüne bir kez kopyalanır. `epic_token.json` düz metin token içerdiği için kopyalanmaz.
@@ -51,6 +51,8 @@ Son güncelleme: 2026-12-17
 - Pencere kapatılınca uygulama tepside kalır. Tepsiden çıkış süren işleri iptal eder ve bitmelerini bekler.
 
 Release ölçümü (2026-12-17, gizli masaüstü, 300 uydurma proje): önbellekle 10 açılışta ilk kare 219-266 ms, bir önceki derlemede önbelleksiz 245 ms; exe 16,75 MB. Bellek açılışta 84 MB (özel 72 MB); Motorlar, Projeler ve girişsiz Mağaza gezildikten sonra 98 MB (özel 92 MB), yeniden gezince artmıyor. Boşta 20 saniyede işlemci 0-31 ms; bu, birkaç iş parçacığında tek zamanlayıcı adımıdır (15,6 ms), sürekli çizim yoktur. Hedefler 300 ms, boşta çizim yok, 100 MB. Dolu kütüphaneyle bellek ölçülmedi. İlk kare süresi, süreç başlangıcından ilk karenin hazırlanmasına kadardır. Ölçüm için `UNREAL_HUB_TIMING=<dosya>`.
+
+Paketlenmiş 2.0.0-beta.1 (2026-12-17): kurulum programı 5,9 MB (5.931.628 bayt), taşınabilir exe 17,9 MB (17.930.240 bayt). Gizli masaüstünde gerçek projelerle bellek 91-102 MB. Bir ilk açılışta 173 MB görüldü, boş veri klasörüyle yinelenen ölçümde tekrarlanmadı; nedeni bilinmiyor.
 
 Gerçek pencerede doğrulananlar: erişilebilirlik ağacı, tepsiye kapanma, ikinci açılışın ilk pencereyi göstermesi, tepsiden çıkış, pencere yerinin yazılması, Mağaza'nın girişsiz açılması.
 
@@ -113,6 +115,19 @@ Gerçek sunucuda görülenler: girişsiz `listings` ve `asset-formats` yanıtlar
 
 Denenmedi: gerçek giriş ve token yenileme, Fab kütüphanesinin ve manifest ucunun gerçek yanıtı, gerçek parça indirme, indirme sunucularının izin listesine uyması, eski mağaza yolu, kurulan paketin Unreal'da açılması, Windows dışı sistemler (orada boş alan denetimi de yok).
 
+### Paket, güncelleme ve CI
+
+- `packaging/build.ps1`: release derlemesi, üçüncü taraf lisansları, NSIS paketi, taşınabilir exe, `SHA256SUMS.txt`, `latest.yml`; hepsi `target/dist` içinde. NSIS 3.13 `target/tools` içine iner, özeti denetlenir. `-SkipBuild` derlemeyi atlar.
+- `-Test`, `target/test-installer` içine deneme paketi üretir. Bu paket kayıt defteri, kısayol ve uygulama açma yerine `UNREALHUB_TEST` klasörüne yazar; değişken yoksa 3 koduyla çıkar. `target/dist` klasörünü boşalttığı için ardından normal paketi yeniden üretmek gerekir.
+- `.cargo/config.toml` C çalışma kitaplığını exe içine bağlar. Yoksa uygulama `VCRUNTIME140.dll` ister ve temiz Windows'ta açılmaz; `build.ps1` bunu denetler.
+- Kurulum, 1.6.x ile aynı kayıt kimliğini kullanır, eski klasörü ve masaüstü kısayolu tercihini korur, eski kaldırıcıyı çalıştırır. Eski sürümde Windows açılışında çalışma kaydı yoktu, temizlenecek bir şey yok. Taşınabilir 1.6.x kopyalarına dokunulmaz.
+- `src/update.rs`: GitHub sürüm listesi, sayısal sürüm karşılaştırması, boyut ve SHA-256 denetimi, yalnız GitHub sunucuları. Beta çalışmıyorsa ön sürümler görünmez. Ekranı `src/ui/updates.rs`.
+- Açılışta günde bir kez aranır; hata olursa sessiz kalır ve sonraki açılışta yeniden denenir. Yanında `Uninstall UnrealHub.exe` olmayan exe taşınabilir sayılır ve yalnız indirme sayfasını açar. Kurulum, süren işler iptal edilip bittikten sonra başlar.
+- Denenenler (deneme paketi, geçici klasör): temiz kurulum, kaldırma, sahte 1.6.1 üzerine yükseltme, klasör değiştirme, yeniden kurma, kilitli exe. `latest.yml`, `electron-updater` 6.8.3'ün kendi okuyucusuyla doğrulandı. Denenmeyenler: gerçek kurulum, gerçek 1.6.1'den geçiş, uygulamanın kendini güncellemesi, GitHub'da iş akışları (yalnız `actionlint`).
+- İmza yok: özet yalnız bozuk indirmeye karşı korur. Seçenekler `docs/RELEASE.md` içinde.
+- `check.yml`: Windows'ta fmt, clippy, test (dil dosyaları testlerin içinde). `release.yml`: `v2*` etiketi veya elle; taslak sürüm oluşturur. Electron artık yayınlanmaz ve denetlenmez.
+- `deny.toml`: `cargo deny check` için lisans ve güvenlik kuralları; CI'da çalışmaz. 2026-12-17'de açık bulunmadı. `chrono` bakımsız ilan edildi (RUSTSEC-2026-0543), bilinen açığı yok; `jiff` kitaplığına geçilmeli.
+
 ### Eski IPC kanallarının karşılığı
 
 `legacy/electron/preload.ts` içindeki bütün kanallar:
@@ -125,7 +140,7 @@ Denenmedi: gerçek giriş ve token yenileme, Fab kütüphanesinin ve manifest uc
 | Karşılandı: INI ve eklenti | `read-ini-file`, `write-ini-file`, `read-raw-ini-file`, `write-raw-ini-file`, `get-project-configs`, `read-uproject-plugins`, `write-uproject-plugins`, `get-engine-plugins`, `scan-engine-plugins`, `scan-project-plugins`, `show-plugin-in-explorer` |
 | Mantığı hazır, dosya seçme penceresi arayüzde | `add-engine-path`, `add-project-path`, `add-project-file`, `select-image`, `smart-backup` |
 | Karşılandı: Epic ve Fab (klasör seçme penceresi arayüzde) | `get-vault-assets`, `get-installed-manifests`, `epic-auth-status`, `epic-auth-login`, `epic-auth-logout`, `epic-get-library`, `epic-get-library-cached`, `epic-get-catalog-info`, `epic-get-asset-manifest`, `epic-select-vault-dir`, `epic-cancel-download`, `epic-download-asset`, `download-asset-progress` |
-| Güncelleyici | `get-app-version`, `check-for-updates`, `download-update`, `quit-and-install`, `update-available`, `update-not-available`, `download-progress`, `update-downloaded`, `update-error` |
+| Karşılandı: güncelleyici | `get-app-version`, `check-for-updates`, `download-update`, `quit-and-install`, `update-available`, `update-not-available`, `download-progress`, `update-downloaded`, `update-error` |
 | Arayüz | `window-minimize`, `window-maximize`, `window-close`, `window-quit`, `tray-set-labels` |
 | Bilerek bırakıldı | `select-project-file` (eski arayüzde kullanılmıyor); `save-project-tags` ve `save-project-notes` (bütün dosyayı ezmek yerine `set_tags` ve `set_note` tek projeyi yazar) |
 
@@ -135,8 +150,6 @@ Denenmedi: gerçek giriş ve token yenileme, Fab kütüphanesinin ve manifest uc
 
 | Eski özellik | Durum |
 | --- | --- |
-| Güncelleme denetleme, indirme, kurup yeniden başlatma (Ayarlar) | Yok, son adımda yazılacak |
-| Proje kartı boyu: küçük, orta, büyük | Yok; kart ve liste görünümü var |
 | Sıkışık görünüm ve arka plan efekti (geçişli, düz, cam) | Yok; tasarımda tek zemin var |
 | Mağazada "en yeni" sıralaması ve çıkış tarihi | Yok; Fab kütüphane yanıtı tarih vermiyor |
 | Mağaza ayrıntısında teknik sekme (App Name, Catalog Item ID, Namespace) | Yok |

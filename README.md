@@ -1,96 +1,73 @@
 # UnrealHub
-**Unreal Engine Geliştiricileri İçin Epic Games Launcher'a Hızlı ve Açık Kaynaklı Alternatif.**
 
-**TR** | [EN](README_EN.md) | [中文](README_ZH.md) | 🌐 **[Web Sitesi](https://unrealhub.samiuysal.me)**
+**TR** | [EN](README_EN.md) | [中文](README_ZH.md)
 
-Projenizi açmak için Epic Games Launcher'ın yüklenmesini beklemekten sıkıldınız mı? **UnrealHub**, Unreal Engine projelerinizi ve motor sürümlerinizi yönetmek için tasarlanmış, şimşek hızında ve hafif bir masaüstü uygulamasıdır.
+Unreal Engine projelerinizi ve motor sürümlerinizi tek pencereden yöneten, açık kaynaklı masaüstü uygulaması. Epic Games Launcher'ı açmadan projeyi bulur, doğru motorla başlatır ve bakımını yapar.
 
-![UnrealHub Screenshot](github-assets/projects-main.png)
+![Projeler ekranı](docs/screens/projects-tr.png)
 
-## Epic Games Launcher vs UnrealHub
+2.0 sürümü Rust ile baştan yazıldı; Electron ve tarayıcı motoru kalktı. Geliştirme bilgisayarında, 300 örnek projeyle ilk kare 219-266 ms'de hazır oldu ve bellek kullanımı 100 MB dolayında kaldı. Uygulama kullanım verisi toplamaz.
 
-| Özellik | Epic Games Launcher | UnrealHub |
-|---------|---------------------|-----------|
-| **Açılış Hızı** | ~10-15 Saniye | **< 1 Saniye** |
-| **Odak** | Mağaza ve Oyunlar | **Sadece Projeleriniz** |
-| **Telemetri/Takip**| Var | **Yok (Açık Kaynak)** |
-| **Çevrimdışı Çalışma** | Sıkıntılı | **Doğrudan (Native)** |
+## Neler yapar
 
-## Neden UnrealHub?
+**Projeler.** Seçtiğiniz klasörleri tarar, projeleri kart ya da liste olarak gösterir. Motor sürümüne, etikete ve favorilere göre süzer. Projeyi kopyalar, önbelleğini temizler, zip yedeğini alır, motorunu değiştirir ya da geri dönüşüm kutusuna gönderir.
 
-- **Anında Başlatma:** Tüm UE projelerinizi tek ekranda görün ve tek tıkla başlatın.
-- **Gereksiz Yüklerden Arındırılmış:** Mağaza yok, reklam yok, arka planda çalışan takip uygulamaları yok.
-### Motor Yönetimi
-Yüklü tüm Unreal Engine sürümlerini otomatik algılar. Motorlarınızı tek bir ekranda görün ve yönetin.
+**Motorlar.** Epic ile kurulan ve kaynaktan derlenen Unreal sürümlerini bulur.
 
-<img src="github-assets/engine-versions.png" width="700">
+<img src="docs/screens/engines-tr.png" width="700" alt="Motorlar ekranı">
 
-### Gelişmiş Proje Yönetimi
-Her projenin diskte kapladığı gerçek alanı görün. Sağ tık menüsü (Context Menu) ile projeleri anında kopyalayın, silin, `Saved`/`Intermediate` önbelleklerini temizleyin veya boyut kazanmak için akıllı **.zip yedekleri** alın.
+**Notlar ve görev panosu.** Her projenin kendi notu ve sürükle-bırak görev panosu vardır.
 
-<img src="github-assets/context-menu.png" width="700">
+<img src="docs/screens/board-tr.png" width="700" alt="Görev panosu">
 
-### Özelleştirme ve Etiketler
-Proje isimlerini, kapak resimlerini değiştirin ve uygulamanın görünümünü özelleştirin.
-<img src="github-assets/edit-project.png" width="700">
+**Git.** Commit geçmişini, dalları ve değişen dosyaları gösterir; tek düğmeyle commit alır ya da Unreal için hazır bir `.gitignore` ile depo oluşturur. Bilgisayarda Git kurulu olmalıdır.
 
-Projelerinize etiket (Tag) ekleyerek kendi düzeninizi yaratın.
-<img src="github-assets/tag-system.png" width="700">
+<img src="docs/screens/git-tr.png" width="700" alt="Git geçmişi">
 
-### Geliştiriciler İçin Güçlü Araçlar
+**Yapılandırma ve eklentiler.** `DefaultEngine.ini` gibi dosyaları ve projenin eklentilerini editörü açmadan düzenler.
 
-**Proje Notları (Markdown Destekli)**
-Projenizdeki fikirleri, alınacak notları ve detayları doğrudan uygulama içindeki notlar paneline yazın.
-<img src="github-assets/project-notes.png" width="700">
+<img src="docs/screens/config-tr.png" width="700" alt="Yapılandırma ekranı">
 
-**Görev Panosu (Kanban)**
-Yerleşik sürükle-bırak görev panosu ile projelerinizin gidişatını yönetin.
-<img src="github-assets/task-board.png" width="700">
-
-**Git Entegrasyonu**
-Commit geçmişini ve dalları doğrudan uygulama içinden görselleştirin.
-<img src="github-assets/git-history.png" width="700">
-
-**Eklenti ve Config Editörü**
-Kapsamlı yerleşik editörü kullanarak `DefaultEngine.ini` gibi config dosyalarını veya aktif eklentileri (plugins) motoru açmadan kolayca düzenleyin!
-<img src="github-assets/ini-editor.png" width="700">
+**Mağaza.** Epic hesabınızdaki Fab kütüphanesini listeler, paketi indirir ve projeye kurar. Bu bölüm henüz gerçek bir hesapla denenmedi ve Epic'in resmi olmayan uçlarını kullanır; Epic bunları değiştirirse çalışmayabilir.
 
 ## Kurulum
 
-İş akışınızı hızlandırmaya hazır mısınız?
+Windows 10 veya 11 (64 bit) gerekir. [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) sayfasında iki dosya vardır:
 
-**[Releases sayfasından en son sürümü hemen indirin](https://github.com/Sami-Uysal/UnrealHub/releases)** 
+- `UnrealHub-Setup-<sürüm>.exe`: yalnız sizin hesabınıza kurar, yönetici izni istemez ve güncellemeleri uygulamanın içinden alır.
+- `UnrealHub-Portable-<sürüm>.exe`: kurulmadan çalışan tek dosya. Yeni sürümü haber verir, dosyayı siz değiştirirsiniz.
 
-*Tek tıkla kurulum: İndirin ve saniyeler içinde kullanmaya başlayın!*
+Programlar imzalı değil. Windows "bilinmeyen yayıncı" uyarısı gösterebilir; indirdiğiniz dosyayı `SHA256SUMS.txt` ile karşılaştırabilirsiniz.
 
-## Flow Launcher Entegrasyonu
-Üretkenliğinizi daha da artırın! Klavye üzerinden (`Alt + Boşluk`) anında arama ve proje başlatma yapmak için resmi **[Flow Launcher Eklentimizi](https://github.com/Sami-Uysal/Flow.Launcher.Plugin.UnrealHub)** kullanın.
+1.6.x sürümünün üzerine kurulabilir: eski program kaldırılır, projeleriniz, notlarınız ve ayarlarınız kalır. 2.0 için Linux ve macOS paketi yok, bu sistemlerde son sürüm 1.6.1'dir.
+
+Verileriniz `%APPDATA%\unreal-hub` klasöründe durur ve kaldırma sırasında silinmez.
+
+## Flow Launcher
+
+Projeleri klavyeden aramak ve açmak için [Flow Launcher eklentisi](https://github.com/Sami-Uysal/Flow.Launcher.Plugin.UnrealHub) kullanılabilir.
 
 ## Geliştirme
 
-<details>
-<summary>Geliştirici talimatlarını görmek için tıklayın</summary>
+Rust 1.100 ve Visual Studio C++ derleme araçları gerekir.
 
-```bash
-cd legacy
-
-# Bağımlılıkları yükle
-npm install
-
-# Geliştirme modunda çalıştır
-npm run dev
-
-# Kurulum dosyası oluştur
-npm run build
+```powershell
+cargo run
+cargo test
 ```
 
-Kurulum dosyası `legacy/release/` klasöründe oluşturulur.
+Kurulum programını ve taşınabilir dosyayı `target/dist` içine üretmek için (PowerShell 7):
 
-**Kullanılan Teknolojiler:** Electron, React + TypeScript, Vite, TailwindCSS
-</details>
+```powershell
+pwsh packaging/build.ps1
+```
+
+Eski Electron sürümü `legacy/` klasöründe, yalnız karşılaştırma için durur. Yayın adımları: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Çeviri
-Yeni dil eklemek için kod yazmak gerekmez: `locales/` içine tek bir dosya yeter. Adımlar (İngilizce): [docs/TRANSLATING.md](docs/TRANSLATING.md). Çince çeviri GoldenDragons'a ait.
+
+Yeni dil için kod yazmak gerekmez, `locales/` içine tek dosya yeter: [docs/TRANSLATING.md](docs/TRANSLATING.md) (İngilizce). Çince çeviri GoldenDragons'a ait.
 
 ## Lisans
-Bu proje açık kaynaklıdır ve tamamen ücretsizdir.
+
+[MIT](LICENSE). Kullanılan kütüphane, yazı tipi ve simgelerin lisansları her sürümde `THIRD-PARTY-LICENSES.txt` dosyasındadır.
