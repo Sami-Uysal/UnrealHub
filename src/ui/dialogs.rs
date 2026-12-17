@@ -1,5 +1,6 @@
 use super::{
-    App,
+    App, Done,
+    board::list_title,
     desktop::Pick,
     detail::Action,
     done, format, scroll,
@@ -7,7 +8,8 @@ use super::{
     theme::{self, Weight},
     thumbs,
     widgets::{
-        Kind, button, chip, choice, fact, icon_button, input, input_area, label, picture, separator,
+        Kind, button, chip, choice, combo, fact, icon_button, input, input_area, label, picture,
+        separator,
     },
 };
 use crate::{
@@ -17,11 +19,11 @@ use crate::{
     i18n::I18n,
     library::thumbnail_data,
     projects::{self, Stats},
-    store::LaunchProfile,
+    store::{KanbanCard, LaunchProfile},
 };
 use eframe::egui::{
-    Align, Color32, CornerRadius, Frame, Id, Key, Label, Layout, Margin, Modal, RichText, Sense,
-    Stroke, Ui, Vec2, vec2,
+    Align, Color32, CornerRadius, Frame, Id, Key, Label, Layout, Margin, Modal, Popup, Response,
+    RichText, Sense, Stroke, Ui, Vec2, vec2,
 };
 use egui_phosphor::regular as icon;
 use std::{fmt::Display, path::PathBuf};
@@ -32,7 +34,69 @@ pub enum Image {
     New(PathBuf),
 }
 
-enum Body {
+pub struct Ask {
+    title: &'static str,
+    message: String,
+    confirm: &'static str,
+    kind: Kind,
+    then: Done,
+    other: Option<(&'static str, Done)>,
+}
+
+impl Ask {
+    pub fn new(
+        title: &'static str,
+        message: String,
+        confirm: &'static str,
+        then: impl FnOnce(&mut App) + Send + 'static,
+    ) -> Self {
+        Self {
+            title,
+            message,
+            confirm,
+            kind: Kind::Primary,
+            then: Box::new(then),
+            other: None,
+        }
+    }
+
+    pub fn delete(
+        title: &'static str,
+        message: String,
+        then: impl FnOnce(&mut App) + Send + 'static,
+    ) -> Self {
+        Self {
+            kind: Kind::Danger,
+            ..Self::new(title, message, "kanban.delete", then)
+        }
+    }
+
+    pub fn or(mut self, name: &'static str, then: impl FnOnce(&mut App) + Send + 'static) -> Self {
+        self.other = Some((name, Box::new(then)));
+        self
+    }
+}
+
+impl App {
+    pub(super) fn ask(&mut self, ask: Ask) {
+        self.dialog = Some(Dialog {
+            item: None,
+            body: Body::Ask(ask),
+            fresh: true,
+        });
+    }
+}
+
+pub enum Body {
+    Ask(Ask),
+    List(String),
+    Card {
+        id: Option<String>,
+        list: String,
+        title: String,
+        detail: String,
+        changed: bool,
+    },
     Edit {
         name: String,
         image: Image,
@@ -52,8 +116,24 @@ enum Body {
     Delete,
 }
 
+impl Body {
+    pub fn card(card: Option<&KanbanCard>, list: &str) -> Self {
+        let (id, title, detail) = match card.cloned() {
+            Some(card) => (Some(card.id), card.title, card.description),
+            None => Default::default(),
+        };
+        Self::Card {
+            id,
+            list: list.to_string(),
+            title,
+            detail: detail.unwrap_or_default(),
+            changed: false,
+        }
+    }
+}
+
 pub struct Dialog {
-    item: Item,
+    item: Option<Item>,
     body: Body,
     fresh: bool,
 }
@@ -62,9 +142,18 @@ enum Outcome {
     Open,
     Cancel,
     Confirm,
+    Other,
 }
 
 impl Dialog {
+    pub fn new(item: &Item, body: Body) -> Self {
+        Self {
+            item: Some(item.clone()),
+            body,
+            fresh: true,
+        }
+    }
+
     pub fn open(app: &mut App, action: Action, item: &Item) -> Self {
         let project = &item.project;
         let body = match action {
@@ -87,7 +176,7 @@ impl Dialog {
                     let stats = projects::project_stats(&path, control);
                     done(move |app| {
                         if let Some(dialog) = &mut app.dialog
-                            && dialog.item.key == key
+                            && dialog.item.as_ref().is_some_and(|item| item.key == key)
                             && matches!(dialog.body, Body::Stats(_))
                         {
                             dialog.body = Body::Stats(Some(stats));
@@ -110,11 +199,7 @@ impl Dialog {
                 profiles: project.launch_profiles.clone(),
             },
         };
-        Self {
-            item: item.clone(),
-            body,
-            fresh: true,
-        }
+        Self::new(item, body)
     }
 
     pub fn set_image(&mut self, path: PathBuf) {
@@ -124,7 +209,11 @@ impl Dialog {
     }
 
     fn title(&self) -> &'static str {
-        match self.body {
+        match &self.body {
+            Body::Ask(ask) => ask.title,
+            Body::List(_) => "kanban.addList",
+            Body::Card { id: None, .. } => "kanban.newCard",
+            Body::Card { .. } => "kanban.editCard",
             Body::Edit { .. } => "projects.editProjectTitle",
             Body::Tags(_) => "dialogs.tagsTitle",
             Body::Note { .. } => "dialogs.notesTitle",
@@ -146,7 +235,7 @@ pub fn show(app: &mut App) {
     let text = app.text.clone();
     let window = app.ctx.content_rect().size();
     let width = match dialog.body {
-        Body::Edit { .. } | Body::Note { .. } => 560.0,
+        Body::Edit { .. } | Body::Note { .. } | Body::Card { .. } => 560.0,
         _ => 460.0,
     };
     let frame = Frame::new()
@@ -169,7 +258,11 @@ pub fn show(app: &mut App) {
         );
         body(app, ui, &mut dialog, &text)
     });
-    let edited = matches!(&dialog.body, Body::Note { text, before } if text != before);
+    let edited = match &dialog.body {
+        Body::Note { text, before } => text != before,
+        Body::Card { changed, .. } => *changed,
+        _ => false,
+    };
     let outcome = match shown.inner {
         Outcome::Open if shown.should_close() && !edited => Outcome::Cancel,
         outcome => outcome,
@@ -179,15 +272,101 @@ pub fn show(app: &mut App) {
         Outcome::Open => app.dialog = Some(dialog),
         Outcome::Cancel => {}
         Outcome::Confirm => confirm(app, dialog),
+        Outcome::Other => {
+            if let Body::Ask(Ask {
+                other: Some((_, other)),
+                ..
+            }) = dialog.body
+            {
+                other(app);
+            }
+        }
     }
 }
 
+fn ask(ui: &mut Ui, text: &I18n, ask: &Ask) -> Outcome {
+    plain(ui, &ask.message);
+    let other = ask.other.as_ref().map(|(name, _)| *name);
+    let careful = ask.kind == Kind::Danger;
+    choices(ui, text, (ask.confirm, ask.kind), other, true, careful)
+}
+
 fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome {
-    let item = &dialog.item;
+    if let Body::Ask(question) = &dialog.body {
+        return ask(ui, text, question);
+    }
+    let Some(item) = &dialog.item else {
+        return Outcome::Cancel;
+    };
     let name = &item.project.name;
     let folder = item.folder();
     let fresh = dialog.fresh;
     match &mut dialog.body {
+        Body::Ask(_) => Outcome::Cancel,
+        Body::List(title) => {
+            let hint = text.t("kanban.listName");
+            let width = ui.available_width();
+            let field = input(ui, title, hint, width);
+            if fresh {
+                field.request_focus();
+            }
+            let ready = !title.trim().is_empty();
+            let enter = entered(ui, &field) && ready;
+            let outcome = buttons(ui, text, "projects.addShort", Kind::Primary, ready, false);
+            if enter { Outcome::Confirm } else { outcome }
+        }
+        Body::Card {
+            id,
+            list,
+            title,
+            detail,
+            changed,
+        } => {
+            let width = ui.available_width();
+            let name = text.t("kanban.newTitle");
+            label(ui, name, theme::SMALL, Weight::Medium, theme::TEXT);
+            let field = input(ui, title, name, width);
+            if fresh {
+                field.request_focus();
+            }
+            let name = text.t("kanban.newDesc");
+            label(ui, name, theme::SMALL, Weight::Medium, theme::TEXT);
+            let height = (app.ctx.content_rect().height() * 0.3).min(200.0);
+            let area = scroll("card")
+                .max_height(height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.add_space(2.0);
+                    input_area(ui, detail, name, 5)
+                });
+            *changed |= field.changed() || area.inner.changed();
+            let name = text.t("kanban.list");
+            label(ui, name, theme::SMALL, Weight::Medium, theme::TEXT);
+            let lists = app.data.boards.get(&item.key).map(|board| &board.lists);
+            let lists = lists.map(Vec::as_slice).unwrap_or_default();
+            let current = lists.iter().find(|known| known.id == *list);
+            let shown = current.map_or("", |list| list_title(text, list));
+            let menu = combo(ui, name, shown, width);
+            Popup::menu(&menu).show(|ui| {
+                ui.set_width(width - 12.0);
+                for known in lists {
+                    if choice(ui, known.id == *list, list_title(text, known)) {
+                        *list = known.id.clone();
+                        *changed = true;
+                        ui.close();
+                    }
+                }
+            });
+            let ready = !title.trim().is_empty();
+            let enter = entered(ui, &field) && ready;
+            let confirm = if id.is_none() {
+                "projects.addShort"
+            } else {
+                "config.save"
+            };
+            let outcome = buttons(ui, text, confirm, Kind::Primary, ready, false);
+            if enter { Outcome::Confirm } else { outcome }
+        }
         Body::Edit {
             name,
             image,
@@ -230,8 +409,7 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog, text: &I18n) -> Outcome
                 field.request_focus();
             }
             let ready = !value.trim().is_empty();
-            let enter =
-                field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) && ready;
+            let enter = entered(ui, &field) && ready;
             let outcome = buttons(ui, text, "dialogs.clone", Kind::Primary, ready, false);
             if enter { Outcome::Confirm } else { outcome }
         }
@@ -374,6 +552,21 @@ fn buttons(
     ready: bool,
     focus_cancel: bool,
 ) -> Outcome {
+    choices(ui, text, (confirm, kind), None, ready, focus_cancel)
+}
+
+fn entered(ui: &Ui, field: &Response) -> bool {
+    field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter))
+}
+
+fn choices(
+    ui: &mut Ui,
+    text: &I18n,
+    (confirm, kind): (&str, Kind),
+    other: Option<&str>,
+    ready: bool,
+    focus_cancel: bool,
+) -> Outcome {
     footer(ui, |ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
         let size = vec2(0.0, 40.0);
@@ -381,6 +574,11 @@ fn buttons(
             .add_enabled_ui(ready, |ui| button(ui, kind, None, text.t(confirm), size))
             .inner
             .clicked();
+        if let Some(other) = other
+            && button(ui, Kind::Secondary, None, text.t(other), size).clicked()
+        {
+            return Outcome::Other;
+        }
         let cancel = button(ui, Kind::Secondary, None, text.t("config.cancel"), size);
         if focus_cancel && ui.memory(|memory| memory.focused().is_none()) {
             cancel.request_focus();
@@ -528,7 +726,7 @@ fn tags(app: &mut App, ui: &mut Ui, item: &Item, value: &mut String, text: &I18n
         if fresh {
             field.request_focus();
         }
-        let enter = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
+        let enter = entered(ui, &field);
         let name = text.t("projects.addShort");
         let size = vec2(ui.available_width(), 38.0);
         let add = button(ui, Kind::Secondary, Some(icon::PLUS), name, size);
@@ -571,11 +769,32 @@ fn tags(app: &mut App, ui: &mut Ui, item: &Item, value: &mut String, text: &I18n
 
 fn confirm(app: &mut App, dialog: Dialog) {
     let Dialog { item, body, .. } = dialog;
+    if let Body::Ask(ask) = body {
+        return (ask.then)(app);
+    }
+    let Some(item) = item else { return };
     let path = item.project.path.clone();
     let name = item.project.name.clone();
     let text = app.text.clone();
     let label = |key: &str| Some(text.tf(key, &[("name", &name)]));
     match body {
+        Body::List(title) => app.change_board(&item, |board| drop(board.add_list(&title))),
+        Body::Card {
+            id,
+            list,
+            title,
+            detail,
+            ..
+        } => app.change_board(&item, |board| match id {
+            None => drop(board.add_card(&list, &title, &detail)),
+            Some(id) => {
+                board.edit_card(&id, &title, &detail);
+                let mut lists = board.lists.iter().filter(|known| known.id == list);
+                if !lists.any(|list| list.cards.iter().any(|card| card.id == id)) {
+                    board.move_card(&id, &list, usize::MAX);
+                }
+            }
+        }),
         Body::Edit {
             name,
             image,
@@ -687,7 +906,7 @@ fn confirm(app: &mut App, dialog: Dialog) {
                 })
             });
         }
-        Body::Engine(None) | Body::Tags(_) | Body::Stats(_) => {}
+        Body::Ask(_) | Body::Engine(None) | Body::Tags(_) | Body::Stats(_) => {}
     }
 }
 

@@ -1,5 +1,6 @@
 use super::{
-    App,
+    App, Screen,
+    board::done_list,
     desktop::Pick,
     dialogs::Dialog,
     done, format,
@@ -12,24 +13,19 @@ use super::{
         separator,
     },
 };
-use crate::{
-    Code,
-    i18n::{I18n, languages},
-    launch,
-    store::KanbanBoard,
-};
+use crate::{Code, i18n::I18n, launch};
 use eframe::egui::{
     Align, Color32, CornerRadius, CursorIcon, Frame, Label, Layout, Margin, Popup, Rect, RichText,
     Sense, Ui, Vec2, vec2,
 };
 use egui_phosphor::{fill, regular as icon};
-use std::sync::OnceLock;
 
 const TASKS: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     Launch,
+    Board,
     Folder,
     Logs,
     Edit,
@@ -45,8 +41,9 @@ pub enum Action {
     Delete,
 }
 
-pub const MENU: [(Action, &str, &str, &str); 14] = [
+pub const MENU: [(Action, &str, &str, &str); 15] = [
     (Action::Launch, "launch", icon::PLAY, "contextMenu.launch"),
+    (Action::Board, "kanban", icon::KANBAN, "contextMenu.kanban"),
     (
         Action::Folder,
         "showInExplorer",
@@ -179,6 +176,7 @@ impl App {
         let path = item.project.path.clone();
         match action {
             Action::Launch => self.launch(item, Vec::new()),
+            Action::Board => self.open_page(Screen::Board, item),
             Action::Folder => self.quietly(move |_| launch::show_in_folder(&path)),
             Action::Logs => {
                 self.quietly(move |_| launch::open(&launch::logs_folder(&path)?));
@@ -344,25 +342,9 @@ fn facts(app: &App, ui: &mut Ui, item: &Item, text: &I18n) {
     fact(ui, Some(icon::HARD_DRIVE), text.t("projects.size"), &size);
 }
 
-pub fn done_list(board: &KanbanBoard) -> Option<&str> {
-    static TITLES: OnceLock<Vec<String>> = OnceLock::new();
-    let titles = TITLES.get_or_init(|| {
-        languages()
-            .iter()
-            .map(|language| format::searchable(I18n::new(language.code).t("kanban.done")))
-            .collect()
-    });
-    board
-        .lists
-        .iter()
-        .find(|list| titles.contains(&format::searchable(&list.title)))
-        .map(|list| list.id.as_str())
-}
-
 fn tasks(app: &mut App, ui: &mut Ui, item: &Item, text: &I18n) {
-    let Some(board) = app.data.boards.get(&item.key) else {
-        return;
-    };
+    let board = app.data.boards.get(&item.key).cloned().unwrap_or_default();
+    let board = &board;
     let finished = done_list(board).map(str::to_string);
     let cards: Vec<_> = board
         .lists
@@ -374,9 +356,6 @@ fn tasks(app: &mut App, ui: &mut Ui, item: &Item, text: &I18n) {
                 .map(move |card| (card.id.clone(), card.title.clone(), checked))
         })
         .collect();
-    if cards.is_empty() {
-        return;
-    }
     let open = board
         .lists
         .iter()
@@ -394,15 +373,26 @@ fn tasks(app: &mut App, ui: &mut Ui, item: &Item, text: &I18n) {
             theme::TEXT,
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let name = text.t("kanban.open");
+            let size = Vec2::splat(28.0);
+            if icon_button(ui, icon::KANBAN, name, size, Color32::TRANSPARENT).clicked() {
+                app.act(Action::Board, item);
+            }
             let shown = if finished.is_some() {
                 format!("{count} / {total}")
             } else {
                 total.to_string()
             };
-            label(ui, &shown, theme::SMALL, Weight::Regular, theme::TEXT_MUTED);
+            if total > 0 {
+                label(ui, &shown, theme::SMALL, Weight::Regular, theme::TEXT_MUTED);
+            }
         });
     });
     ui.add_space(4.0);
+    if total == 0 {
+        let none = text.t("kanban.noCards");
+        label(ui, none, theme::BODY, Weight::Regular, theme::TEXT_MUTED);
+    }
     for (id, title, checked) in cards.into_iter().take(TASKS) {
         let target = if checked { &open } else { &finished };
         let Some(target) = target.clone().filter(|_| finished.is_some()) else {
@@ -413,15 +403,8 @@ fn tasks(app: &mut App, ui: &mut Ui, item: &Item, text: &I18n) {
             continue;
         };
         if check_row(ui, checked, &title) {
-            if let Some(board) = app.data.boards.get_mut(&item.key) {
+            app.change_board(item, |board| {
                 board.move_card(&id, &target, usize::MAX);
-            }
-            let path = item.path.clone();
-            app.writer.write(move |store| {
-                let change = |board: &mut KanbanBoard| {
-                    board.move_card(&id, &target, usize::MAX);
-                };
-                store.edit_board(&path, change).map(drop)
             });
         }
     }

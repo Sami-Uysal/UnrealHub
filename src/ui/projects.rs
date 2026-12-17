@@ -5,15 +5,15 @@ use super::{
     state::{Item, Sort},
     theme::{self, Weight, font},
     widgets::{
-        Kind, button, choice, empty, focus_ring, galley, icon_at, icon_button, icon_button_at,
-        menu_item, picture, star, text_at,
+        Kind, Search, button, choice, empty, focus_ring, galley, icon_at, icon_button, menu_item,
+        picture, star, text_at,
     },
 };
 use crate::{detect::compare_versions, library::Folders, paths};
 use eframe::egui::{
-    self, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin, Popup,
-    Rect, Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder,
-    Vec2, WidgetInfo, emath::GuiRounding as _, pos2, vec2,
+    self, Align, Align2, Color32, CornerRadius, CursorIcon, Frame, Id, Layout, Margin, Popup, Rect,
+    Response, RichText, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
+    emath::GuiRounding as _, pos2, vec2,
 };
 use egui_phosphor::regular as icon;
 use std::{
@@ -37,7 +37,6 @@ pub struct View {
     pub group: Option<Option<String>>,
     pub tags: BTreeSet<String>,
     pub selected: Option<String>,
-    pub focus_search: bool,
     shown: usize,
 }
 
@@ -277,7 +276,13 @@ fn header(app: &mut App, ui: &mut Ui) {
             }
         });
         let width = (ui.available_width() - 148.0).clamp(130.0, 250.0);
-        search(app, ui, width);
+        let search = Search {
+            id: "project-search",
+            hint: text.t("projects.search"),
+            keys: text.t("projects.searchKeys"),
+            clear: text.t("projects.clearSearch"),
+        };
+        search.show(ui, &mut app.view.search, width, &mut app.focus_search);
         views(app, ui);
         let name = text.t("projects.sortBy");
         let size = Vec2::splat(40.0);
@@ -331,72 +336,6 @@ fn views(app: &mut App, ui: &mut Ui) {
             .on_hover_text(name);
         if response.clicked() {
             app.change_settings(|settings| settings.list_view = list);
-        }
-    }
-}
-
-fn search(app: &mut App, ui: &mut Ui, width: f32) {
-    let text = app.text.clone();
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
-    let id = Id::unique("project-search");
-    let focused = ui.memory(|memory| memory.has_focus(id));
-    let line = if focused {
-        ui.visuals().selection.stroke
-    } else {
-        Stroke::new(1.0, theme::LINE)
-    };
-    ui.painter().rect(
-        rect,
-        theme::RADIUS_BUTTON,
-        theme::CARD,
-        line,
-        StrokeKind::Inside,
-    );
-    let y = rect.center().y;
-    let glass = pos2(rect.left() + 21.0, y);
-    icon_at(ui, glass, icon::MAGNIFYING_GLASS, 17.0, theme::TEXT_MID);
-    let empty = app.view.search.is_empty();
-    let tail = if empty && !focused && width >= 200.0 {
-        let hint = text.t("projects.searchKeys");
-        let place = pos2(rect.right() - 12.0, y);
-        let hint_font = font(12.0, Weight::Regular);
-        let anchor = Align2::RIGHT_CENTER;
-        text_at(ui, place, anchor, hint, hint_font, theme::TEXT_MUTED, 80.0).width() + 18.0
-    } else if empty {
-        12.0
-    } else {
-        38.0
-    };
-    let inner = Rect::from_min_max(
-        pos2(rect.left() + 40.0, rect.top() + 4.0),
-        pos2(rect.right() - tail, rect.bottom() - 4.0),
-    );
-    let hint = text.t("projects.search");
-    let edit = TextEdit::singleline(&mut app.view.search)
-        .id(id)
-        .frame(Frame::NONE)
-        .margin(Margin::ZERO)
-        .align(Align2::LEFT_CENTER)
-        .hint_text(RichText::new(hint).color(theme::TEXT_MUTED))
-        .text_color(theme::TEXT);
-    let response = ui
-        .new_child(UiBuilder::new().max_rect(inner))
-        .put(inner, edit.desired_width(inner.width()))
-        .accessible_name(hint);
-    if std::mem::take(&mut app.view.focus_search) {
-        response.request_focus();
-    }
-    if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Escape)) {
-        app.view.search.clear();
-    }
-    if !empty {
-        let place = Rect::from_center_size(pos2(rect.right() - 20.0, y), Vec2::splat(28.0));
-        let id = Id::unique("clear-search");
-        let name = text.t("projects.clearSearch");
-        let clear = icon_button_at(ui, place, id, icon::X, name, theme::TEXT_MUTED);
-        if clear.clicked() {
-            app.view.search.clear();
-            response.request_focus();
         }
     }
 }

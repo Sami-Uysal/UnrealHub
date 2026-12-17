@@ -294,8 +294,14 @@ fn narrow_window_opens_and_closes_the_panel() {
 #[test]
 fn an_idle_window_does_not_repaint() {
     let mut demo = demo([1440.0, 860.0], "en", 12);
-    for screen in [Screen::Projects, Screen::Engines, Screen::Settings] {
-        demo.state_mut().go(screen);
+    let item = demo.state().projects[0].clone();
+    for screen in [
+        Screen::Projects,
+        Screen::Engines,
+        Screen::Settings,
+        Screen::Board,
+    ] {
+        demo.state_mut().open_page(screen, &item);
         demo.run();
         let root = &demo.output().viewport_output[&egui::ViewportId::ROOT];
         assert_eq!(root.repaint_delay, Duration::MAX, "{screen:?}");
@@ -463,9 +469,10 @@ fn demo_data(language: &str, count: usize) -> Prelude {
             data.favorites.insert(item.key.clone());
         }
         if index == 0 {
-            let card = |id: &str, title: &str| KanbanCard {
-                id: id.into(),
+            let card = |title: &str, description: &str| KanbanCard {
+                id: title.into(),
                 title: title.into(),
+                description: Some(description.to_string()).filter(|text| !text.is_empty()),
                 ..KanbanCard::default()
             };
             let list = |id: &str, title: &str, cards| KanbanList {
@@ -475,11 +482,26 @@ fn demo_data(language: &str, count: usize) -> Prelude {
                 ..KanbanList::default()
             };
             let cards = vec![
-                card("1", "Vehicle camera collision"),
-                card("2", "Rain audio at the depot"),
+                card("Bus engine sound", "Engine and brakes are separate sounds."),
+                card("Rain material", ""),
+                card("Stop signs", "Large enough to read at night."),
             ];
-            let finished = vec![card("3", "Ticket machine animation")];
-            let lists = vec![list("a", "To Do", cards), list("b", "Done", finished)];
+            let active = vec![
+                card("Passenger AI", "Finds an empty seat and sits down."),
+                card("Door animation", ""),
+            ];
+            let review = vec![card("Night exposure", "Try it on all three maps.")];
+            let finished = vec![
+                card("Bake the stop lights", ""),
+                card("First playable route", "From the centre to the harbour."),
+                card("Ambient sound", ""),
+            ];
+            let lists = vec![
+                list("a", "To Do", cards),
+                list("b", "In Progress", active),
+                list("c", "Review", review),
+                list("d", "Done", finished),
+            ];
             let board = KanbanBoard {
                 lists,
                 ..KanbanBoard::default()
@@ -590,22 +612,65 @@ fn draw(test: &mut Test, folder: &Path, name: &str) {
     image.save(folder.join(format!("{name}.png"))).unwrap();
 }
 
-#[test]
-#[ignore = "writes PNG files"]
-fn render_screens() {
+fn screens_folder() -> PathBuf {
     let folder = std::env::var_os("UNREAL_HUB_SCREENS").map_or_else(
         || Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/screens"),
         PathBuf::from,
     );
     fs::create_dir_all(&folder).unwrap();
-    let wgpu = |size: [f32; 2], scale: f32| {
-        Harness::builder()
-            .with_size(Vec2::from(size))
-            .with_pixels_per_point(scale)
-            .wgpu()
-    };
-    let wide = [1440.0, 860.0];
-    let small = [900.0, 600.0];
+    folder
+}
+
+fn wgpu(size: [f32; 2], scale: f32) -> HarnessBuilder<App> {
+    Harness::builder()
+        .with_size(Vec2::from(size))
+        .with_pixels_per_point(scale)
+        .wgpu()
+}
+
+const WIDE_WINDOW: [f32; 2] = [1440.0, 860.0];
+const SMALL_WINDOW: [f32; 2] = [900.0, 600.0];
+const VIEWS: [(&str, [f32; 2], f32); 6] = [
+    ("tr", WIDE_WINDOW, 1.0),
+    ("en", WIDE_WINDOW, 1.0),
+    ("zh-CN", WIDE_WINDOW, 1.0),
+    ("tr", SMALL_WINDOW, 1.0),
+    ("zh-CN", SMALL_WINDOW, 1.0),
+    ("en", WIDE_WINDOW, 2.0),
+];
+
+fn view_name(name: &str, (language, size, scale): (&str, [f32; 2], f32)) -> String {
+    let narrow = if size == SMALL_WINDOW { "-narrow" } else { "" };
+    let large = if scale > 1.0 { "-200" } else { "" };
+    format!("{name}{narrow}{large}-{language}")
+}
+
+#[test]
+#[ignore = "writes PNG files"]
+fn render_screens_board() {
+    let folder = screens_folder();
+    for view in VIEWS {
+        let mut test = demo_with(wgpu(view.1, view.2), demo_data(view.0, 12));
+        let items = test.state().projects.clone();
+        test.state_mut().open_page(Screen::Board, &items[0]);
+        draw(&mut test, &folder, &view_name("board", view));
+        let app = test.state_mut();
+        let card = app.data.boards[&items[0].key].lists[0].cards[0].clone();
+        let body = dialogs::Body::card(Some(&card), "a");
+        app.dialog = Some(Dialog::new(&items[0], body));
+        draw(&mut test, &folder, &view_name("board-card", view));
+        test.state_mut().open_page(Screen::Board, &items[1]);
+        test.state_mut().dialog = None;
+        draw(&mut test, &folder, &view_name("board-empty", view));
+    }
+}
+
+#[test]
+#[ignore = "writes PNG files"]
+fn render_screens() {
+    let folder = screens_folder();
+    let wide = WIDE_WINDOW;
+    let small = SMALL_WINDOW;
     let screens = [
         (Screen::Projects, "projects"),
         (Screen::Engines, "engines"),
@@ -718,6 +783,64 @@ fn render_screens() {
     draw(&mut test, &folder, "projects-font-narrow");
     test.state_mut().go(Screen::Settings);
     draw(&mut test, &folder, "settings-font-narrow");
+}
+
+#[test]
+fn a_card_is_added_dragged_moved_and_deleted() {
+    let mut real = Real::new([1440.0, 860.0], &["Alpha"]);
+    let item = real.test.state().projects[0].clone();
+    real.act(Action::Board, "Alpha");
+    real.click("Create the four lists");
+    real.click("Add task to To Do");
+    real.test
+        .get_by_role_and_label(Kind::TextInput, "Title")
+        .type_text("Fix the door");
+    real.test.run_steps(3);
+    real.click("Add");
+    let lists = |real: &Real| -> Vec<Vec<String>> {
+        let board = &real.test.state().data.boards[&item.key];
+        let titles = |list: &KanbanList| list.cards.iter().map(|card| card.title.clone()).collect();
+        board.lists.iter().map(titles).collect()
+    };
+    let door = || vec!["Fix the door".to_string()];
+    assert_eq!(lists(&real), [door(), vec![], vec![], vec![]]);
+
+    let from = real.test.get_by_label("Fix the door, To Do").rect();
+    let to = real.test.get_by_label("Add task to Review").rect();
+    real.test.drag_at(from.center());
+    real.test.run_steps(2);
+    real.test.hover_at(to.center());
+    real.test.run_steps(3);
+    real.test.drop_at(to.center());
+    real.test.run_steps(3);
+    assert_eq!(lists(&real), [vec![], vec![], door(), vec![]]);
+
+    real.test.get_by_label("Fix the door, Review").focus();
+    real.test.run_steps(2);
+    for _ in 0..2 {
+        let command = egui::Modifiers::COMMAND;
+        real.test.key_press_modifiers(command, egui::Key::ArrowLeft);
+        real.test.run_steps(3);
+    }
+    assert_eq!(lists(&real), [door(), vec![], vec![], vec![]]);
+    real.click("Options for Fix the door");
+    real.click("Move to Done");
+    assert_eq!(lists(&real), [vec![], vec![], vec![], door()]);
+
+    for (answer, left) in [("Cancel", 1), ("Delete", 0)] {
+        real.test.get_by_label("Fix the door, Done").focus();
+        real.test.run_steps(2);
+        real.click("Options for Fix the door");
+        real.click("Delete task");
+        real.click(answer);
+        assert_eq!(lists(&real)[3].len(), left);
+    }
+    real.click("Back to projects");
+    assert_eq!(real.test.state().screen, Screen::Projects);
+    real.settle();
+    let saved = real.store().board(&item.path).unwrap();
+    assert_eq!(saved, real.test.state().data.boards[&item.key]);
+    assert_eq!(saved.lists[0].title, "To Do");
 }
 
 #[test]

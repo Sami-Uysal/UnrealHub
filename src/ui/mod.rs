@@ -1,3 +1,4 @@
+mod board;
 mod desktop;
 mod detail;
 mod dialogs;
@@ -51,9 +52,14 @@ enum Screen {
     Projects,
     Engines,
     Settings,
+    Board,
 }
 
 impl Screen {
+    fn of_project(self) -> bool {
+        matches!(self, Self::Board)
+    }
+
     const MENU: [(Self, &'static str, &'static str); 2] = [
         (Self::Projects, icon::SQUARES_FOUR, "sidebar.projects"),
         (Self::Engines, icon::ENGINE, "sidebar.engines"),
@@ -63,7 +69,7 @@ impl Screen {
         match self {
             Self::Projects => Some(app.projects.len()),
             Self::Engines => Some(app.engines.len()),
-            Self::Settings => None,
+            _ => None,
         }
     }
 
@@ -72,6 +78,7 @@ impl Screen {
             Self::Projects => projects::show(app, ui),
             Self::Engines => engines::show(app, ui),
             Self::Settings => settings::show(app, ui),
+            Self::Board => board::show(app, ui),
         }
     }
 }
@@ -127,8 +134,10 @@ struct App {
     writer: Writer,
     thumbs: thumbs::Thumbs,
     screen: Screen,
+    project: Option<Item>,
     view: projects::View,
     engine: Option<PathBuf>,
+    focus_search: bool,
     sheet: bool,
     sections: settings::Sections,
     dialog: Option<dialogs::Dialog>,
@@ -175,8 +184,10 @@ impl App {
             writer: Writer::new(store.clone(), ctx.clone()),
             thumbs: thumbs::Thumbs::new(ctx),
             screen: Screen::Projects,
+            project: None,
             view: projects::View::default(),
             engine: None,
+            focus_search: false,
             sheet: false,
             sections: settings::Sections::default(),
             dialog: None,
@@ -516,6 +527,11 @@ impl App {
         self.sheet = false;
     }
 
+    fn open_page(&mut self, screen: Screen, item: &Item) {
+        self.go(screen);
+        self.project = Some(item.clone());
+    }
+
     fn sidebar(&mut self, ui: &mut Ui) {
         let rect = ui.max_rect();
         ui.painter().vline(
@@ -557,7 +573,7 @@ impl App {
                 icon,
                 &name,
                 count,
-                self.screen == screen,
+                self.screen == screen || screen == Screen::Projects && self.screen.of_project(),
             )
             .clicked()
             {
@@ -707,7 +723,7 @@ impl App {
         };
         if pressed(Modifiers::COMMAND, Key::F) || pressed(Modifiers::COMMAND, Key::K) {
             self.go(Screen::Projects);
-            self.view.focus_search = true;
+            self.focus_search = true;
         }
         if pressed(Modifiers::NONE, Key::F5) && !self.scanning {
             self.rescan();
@@ -1133,6 +1149,46 @@ fn header(ui: &mut Ui, title: &str, count: &str, controls: impl FnOnce(&mut Ui))
         text_at(ui, at, anchor, count, count_font, theme::TEXT_MUTED, free);
     }
     ui.add_space(20.0);
+}
+
+fn project_header(
+    ui: &mut Ui,
+    text: &I18n,
+    item: &Item,
+    title: &str,
+    controls: impl FnOnce(&mut Ui),
+) -> bool {
+    ui.add_space(52.0);
+    let (rect, response) =
+        ui.allocate_exact_size(vec2(ui.available_width() - SCROLL, 40.0), Sense::hover());
+    let place = Rect::from_min_size(rect.min, vec2(40.0, 40.0));
+    let line = Stroke::new(1.0, theme::LINE);
+    let radius = theme::RADIUS_BUTTON;
+    ui.painter()
+        .rect(place, radius, theme::CARD, line, StrokeKind::Inside);
+    let name = text.t("common.back");
+    let id = Id::unique("back");
+    let back = icon_button_at(ui, place, id, icon::CARET_LEFT, name, theme::TEXT);
+    let mut place = rect;
+    place.min.x += 56.0;
+    let builder = UiBuilder::new()
+        .max_rect(place)
+        .layout(Layout::right_to_left(Align::Center));
+    let mut bar = ui.new_child(builder);
+    bar.spacing_mut().item_spacing.x = 10.0;
+    controls(&mut bar);
+    let space = bar.cursor().right() - place.left() - 8.0;
+    let anchor = Align2::LEFT_CENTER;
+    let at = place.min + vec2(0.0, 10.0);
+    let title_font = font(24.0, Weight::Bold);
+    text_at(ui, at, anchor, title, title_font, theme::TEXT, space);
+    let at = place.min + vec2(0.0, 35.0);
+    let small = font(theme::BODY, Weight::Regular);
+    let name = &item.project.name;
+    text_at(ui, at, anchor, name, small, theme::TEXT_MUTED, space);
+    response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, format!("{title}, {name}")));
+    ui.add_space(24.0);
+    back.clicked()
 }
 
 fn scroll(id: &str) -> ScrollArea {

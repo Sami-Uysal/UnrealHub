@@ -7,14 +7,14 @@ use super::{
     scroll,
     theme::{self, ACCENTS, Weight, font},
     widgets::{
-        Kind, button, card_frame, choice, focus_ring, icon_at, icon_button, label, separator,
-        text_at, toggle,
+        Kind, button, card_frame, choice, combo, focus_ring, icon_at, icon_button, label,
+        separator, text_at, toggle,
     },
 };
 use crate::{i18n::languages, launch, library::Folders, paths};
 use eframe::egui::{
-    Align, Align2, Color32, CursorIcon, Id, Layout, Popup, Rect, RectAlign, Response, Role, Sense,
-    Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Align, Align2, Color32, CursorIcon, Id, Layout, Popup, Rect, RectAlign, Role, Sense, Stroke,
+    Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 use egui_phosphor::regular as icon;
 use std::path::Path;
@@ -143,32 +143,6 @@ fn row(ui: &mut Ui, name: &str, description: &str, control: impl FnOnce(&mut Ui)
         });
         ui.with_layout(Layout::right_to_left(Align::Center), control);
     });
-}
-
-fn combo(ui: &mut Ui, name: &str, value: &str, width: f32) -> Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, 36.0), Sense::click());
-    response.widget_info(|| {
-        let mut info = WidgetInfo::labeled(Role::ComboBox, true, name);
-        info.current_text_value = Some(value.to_string());
-        info
-    });
-    let line = Stroke::new(1.0, theme::CONTROL_LINE);
-    ui.painter()
-        .rect(rect, 8, theme::BG, line, StrokeKind::Inside);
-    let y = rect.center().y;
-    text_at(
-        ui,
-        pos2(rect.left() + 12.0, y),
-        Align2::LEFT_CENTER,
-        value,
-        font(theme::BODY, Weight::Regular),
-        theme::TEXT,
-        width - 44.0,
-    );
-    let arrow = pos2(rect.right() - 18.0, y);
-    icon_at(ui, arrow, icon::CARET_DOWN, 15.0, theme::TEXT_MID);
-    focus_ring(ui, &response, 8);
-    response.on_hover_cursor(CursorIcon::PointingHand)
 }
 
 fn appearance(app: &mut App, ui: &mut Ui) {

@@ -1,8 +1,8 @@
 use super::theme::{self, Weight, font};
 use eframe::egui::{
-    Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Frame, Galley, Id, Label, Margin,
-    Pos2, Rect, Response, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, TextureHandle, Ui,
-    Vec2, WidgetInfo,
+    Align, Align2, Color32, CornerRadius, CursorIcon, FontId, Frame, Galley, Id, Key, Label,
+    Margin, Pos2, Rect, Response, RichText, Role, Sense, Stroke, StrokeKind, TextEdit,
+    TextureHandle, Ui, UiBuilder, Vec2, WidgetInfo,
     epaint::RectShape,
     pos2,
     text::{LayoutJob, TextWrapping},
@@ -378,6 +378,147 @@ fn field(ui: &mut Ui, edit: TextEdit<'_>, hint: &str, width: f32) -> Response {
     );
     focus_ring(ui, &response, 8);
     response.accessible_name(hint)
+}
+
+pub struct Search<'a> {
+    pub id: &'a str,
+    pub hint: &'a str,
+    pub keys: &'a str,
+    pub clear: &'a str,
+}
+
+impl Search<'_> {
+    pub fn show(self, ui: &mut Ui, value: &mut String, width: f32, focus: &mut bool) {
+        let (rect, _) = ui.allocate_exact_size(vec2(width, 40.0), Sense::hover());
+        let id = Id::unique(self.id);
+        let focused = ui.memory(|memory| memory.has_focus(id));
+        let line = if focused {
+            ui.visuals().selection.stroke
+        } else {
+            Stroke::new(1.0, theme::LINE)
+        };
+        ui.painter().rect(
+            rect,
+            theme::RADIUS_BUTTON,
+            theme::CARD,
+            line,
+            StrokeKind::Inside,
+        );
+        let y = rect.center().y;
+        let glass = pos2(rect.left() + 21.0, y);
+        icon_at(ui, glass, icon::MAGNIFYING_GLASS, 17.0, theme::TEXT_MID);
+        let empty = value.is_empty();
+        let tail = if empty && !focused && width >= 200.0 {
+            let place = pos2(rect.right() - 12.0, y);
+            let hint_font = font(12.0, Weight::Regular);
+            let anchor = Align2::RIGHT_CENTER;
+            let color = theme::TEXT_MUTED;
+            text_at(ui, place, anchor, self.keys, hint_font, color, 80.0).width() + 18.0
+        } else if empty {
+            12.0
+        } else {
+            38.0
+        };
+        let inner = Rect::from_min_max(
+            pos2(rect.left() + 40.0, rect.top() + 4.0),
+            pos2(rect.right() - tail, rect.bottom() - 4.0),
+        );
+        let edit = TextEdit::singleline(value)
+            .id(id)
+            .frame(Frame::NONE)
+            .margin(Margin::ZERO)
+            .align(Align2::LEFT_CENTER)
+            .hint_text(RichText::new(self.hint).color(theme::TEXT_MUTED))
+            .text_color(theme::TEXT);
+        let response = ui
+            .new_child(UiBuilder::new().max_rect(inner))
+            .put(inner, edit.desired_width(inner.width()))
+            .accessible_name(self.hint);
+        if std::mem::take(focus) {
+            response.request_focus();
+        }
+        if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Escape)) {
+            value.clear();
+        }
+        if !empty {
+            let place = Rect::from_center_size(pos2(rect.right() - 20.0, y), Vec2::splat(28.0));
+            let id = id.with("clear");
+            let clear = icon_button_at(ui, place, id, icon::X, self.clear, theme::TEXT_MUTED);
+            if clear.clicked() {
+                value.clear();
+                response.request_focus();
+            }
+        }
+    }
+}
+
+pub fn combo(ui: &mut Ui, name: &str, value: &str, width: f32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(width, 36.0), Sense::click());
+    let enabled = ui.is_enabled();
+    response.widget_info(|| {
+        let mut info = WidgetInfo::labeled(Role::ComboBox, enabled, name);
+        info.current_text_value = Some(value.to_string());
+        info
+    });
+    let line = Stroke::new(1.0, theme::CONTROL_LINE);
+    ui.painter()
+        .rect(rect, 8, theme::BG, line, StrokeKind::Inside);
+    let y = rect.center().y;
+    text_at(
+        ui,
+        pos2(rect.left() + 12.0, y),
+        Align2::LEFT_CENTER,
+        value,
+        font(theme::BODY, Weight::Regular),
+        theme::TEXT,
+        width - 44.0,
+    );
+    let arrow = pos2(rect.right() - 18.0, y);
+    icon_at(ui, arrow, icon::CARET_DOWN, 15.0, theme::TEXT_MID);
+    focus_ring(ui, &response, 8);
+    response.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+pub fn segments(ui: &mut Ui, names: &[&str], selected: usize) -> Option<usize> {
+    let shown: Vec<_> = names
+        .iter()
+        .map(|name| {
+            let font = font(theme::BODY, Weight::Medium);
+            galley(ui, name, font, Color32::PLACEHOLDER, 220.0)
+        })
+        .collect();
+    let width: f32 = shown.iter().map(|name| name.size().x + 28.0).sum();
+    let (rect, _) = ui.allocate_exact_size(vec2(width + 8.0, 40.0), Sense::hover());
+    let line = Stroke::new(1.0, theme::LINE);
+    let radius = theme::RADIUS_BUTTON;
+    ui.painter()
+        .rect(rect, radius, theme::CARD, line, StrokeKind::Inside);
+    let mut left = rect.left() + 4.0;
+    let mut chosen = None;
+    for (index, (name, galley)) in names.iter().zip(shown).enumerate() {
+        let size = vec2(galley.size().x + 28.0, 32.0);
+        let place = Rect::from_min_size(pos2(left, rect.top() + 4.0), size);
+        left = place.right();
+        let on = index == selected;
+        let id = ui.scope_id().with(("segment", name));
+        let response = ui.interact(place, id, Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Tab, true, on, *name));
+        let color = if on {
+            ui.painter().rect_filled(place, 8, theme::RAISED);
+            theme::TEXT
+        } else if response.hovered() {
+            theme::TEXT
+        } else {
+            theme::TEXT_MUTED
+        };
+        let at = place.center() - galley.size() / 2.0;
+        ui.painter().galley(at, galley, color);
+        focus_ring(ui, &response, 8);
+        if response.on_hover_cursor(CursorIcon::PointingHand).clicked() && !on {
+            chosen = Some(index);
+        }
+    }
+    chosen
 }
 
 pub fn picture(ui: &Ui, rect: Rect, texture: Option<&TextureHandle>, radius: CornerRadius) {
