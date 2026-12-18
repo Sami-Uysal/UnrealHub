@@ -1,6 +1,6 @@
 # UnrealHub
 
-[TR](README.md) | [EN](README_EN.md) | **中文**
+[EN](README.md) | [TR](README_TR.md) | **中文**
 
 在一个窗口中管理虚幻引擎项目和引擎版本的开源桌面应用。无需打开 Epic Games Launcher，即可找到项目、用正确的引擎启动并进行维护。
 
@@ -35,18 +35,18 @@
 
 ## 开发
 
-需要 Rust 1.100 和 Visual Studio C++ 生成工具。
+需要 Rust 1.100。Windows 上还需要 Visual Studio C++ 生成工具。
 
 ```powershell
 cargo run
 cargo test
 ```
 
-将安装程序和便携版生成到 `target/dist`（需要 PowerShell 7）：
+打包脚本会将产物输出到 `target/dist`：
 
-```powershell
-pwsh packaging/build.ps1
-```
+- Windows (PowerShell 7)：`pwsh packaging/build.ps1`
+- Linux：`bash packaging/build-linux.sh`
+- macOS：`bash packaging/build-macos.sh`
 
 各版本变更见 [改动日志](CHANGELOG.md)。
 

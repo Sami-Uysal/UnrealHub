@@ -1,70 +1,72 @@
 # UnrealHub
 
-**TR** | [EN](README_EN.md) | [中文](README_ZH.md)
+**EN** | [TR](README_TR.md) | [中文](README_ZH.md)
 
-Unreal Engine projelerinizi ve motor sürümlerinizi tek pencereden yöneten, açık kaynaklı masaüstü uygulaması. Epic Games Launcher'ı açmadan projeyi bulur, doğru motorla başlatır ve bakımını yapar.
+An open-source desktop app for managing Unreal Engine projects and engine versions in one window. It finds your projects, opens them with the matching engine, and handles common maintenance tasks without opening the Epic Games Launcher.
 
-![Projeler ekranı](docs/screens/projects-tr.png)
+![Projects screen](docs/screens/projects-en.png)
 
-2.0 sürümü Rust ile baştan yazıldı; Electron ve tarayıcı motoru kalktı. Geliştirme bilgisayarında, 300 örnek projeyle ilk kare 219-266 ms'de hazır oldu ve bellek kullanımı 100 MB dolayında kaldı. Uygulama kullanım verisi toplamaz.
+Version 2.0 is rewritten in Rust with no Electron or bundled browser. On the development PC with 300 sample projects, the first frame rendered in 219-266 ms and memory usage stayed around 100 MB. The app collects no usage data.
 
-## Neler yapar
+## Features
 
-**Projeler.** Seçtiğiniz klasörleri tarar, projeleri kart ya da liste olarak gösterir. Motor sürümüne, etikete ve favorilere göre süzer. Projeyi kopyalar, önbelleğini temizler, zip yedeğini alır, motorunu değiştirir ya da geri dönüşüm kutusuna gönderir.
+**Projects.** Scans the folders you choose and shows projects as cards or a list. Filter by engine version, tag, and favorites. Copy a project, clear its cache, create a zip backup, switch its engine, or move it to the recycle bin.
 
-**Motorlar.** Epic ile kurulan ve kaynaktan derlenen Unreal sürümlerini bulur.
+**Engines.** Finds Unreal Engine versions installed through Epic and builds compiled from source.
 
-<img src="docs/screens/engines-tr.png" width="700" alt="Motorlar ekranı">
+<img src="docs/screens/engines-en.png" width="700" alt="Engines screen">
 
-**Notlar ve görev panosu.** Her projenin kendi notu ve sürükle-bırak görev panosu vardır.
+**Notes and task board.** Each project has its own note and a drag-and-drop task board.
 
-<img src="docs/screens/board-tr.png" width="700" alt="Görev panosu">
+<img src="docs/screens/board-en.png" width="700" alt="Task board">
 
-**Git.** Commit geçmişini, dalları ve değişen dosyaları gösterir; tek düğmeyle commit alır ya da Unreal için hazır bir `.gitignore` ile depo oluşturur. Bilgisayarda Git kurulu olmalıdır.
+**Git.** Shows commit history, branches, and changed files. Create a commit with one click, or initialize a repository with a `.gitignore` for Unreal. Requires Git to be installed.
 
-<img src="docs/screens/git-tr.png" width="700" alt="Git geçmişi">
+<img src="docs/screens/git-en.png" width="700" alt="Git history">
 
-**Yapılandırma ve eklentiler.** `DefaultEngine.ini` gibi dosyaları ve projenin eklentilerini editörü açmadan düzenler.
+**Configuration and plugins.** Edit files such as `DefaultEngine.ini` and manage project plugins without opening the editor.
 
-<img src="docs/screens/config-tr.png" width="700" alt="Yapılandırma ekranı">
+<img src="docs/screens/config-en.png" width="700" alt="Configuration screen">
 
-**Mağaza.** Epic hesabınızdaki Fab kütüphanesini listeler, paketi indirir ve projeye kurar. Bu bölüm henüz gerçek bir hesapla denenmedi ve Epic'in resmi olmayan uçlarını kullanır; Epic bunları değiştirirse çalışmayabilir.
+**Store.** Lists your Epic account's Fab library, downloads packages, and installs them into a project. This feature has not been tested with a real account yet. It uses unofficial Epic endpoints and may break if Epic changes them.
 
-## Kurulum
+## Installation
 
-Windows 10/11 (64 bit), Linux (x86_64) ve macOS (Apple Silicon) desteklenir. [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) sayfasındaki dosyalar:
+Supports 64-bit Windows 10/11, Linux (x86_64), and macOS (Apple Silicon). Available downloads on the [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) page:
 
-- **Windows:** `UnrealHub-Setup-<sürüm>.exe` (yalnız sizin hesabınıza kurar, yönetici izni istemez ve uygulama içi güncelleme alır) veya `UnrealHub-Portable-<sürüm>.exe` (kurulumsuz tek dosya).
-- **Linux:** `unreal-hub_<sürüm>_amd64.deb` veya `UnrealHub-<sürüm>.AppImage`.
-- **macOS:** `UnrealHub-<sürüm>-arm64.dmg` veya `UnrealHub-<sürüm>-arm64-mac.zip`.
+- **Windows:** `UnrealHub-Setup-<version>.exe` (per-user install, no administrator rights required, supports in-app updates) or `UnrealHub-Portable-<version>.exe` (single-file portable build).
+- **Linux:** `unreal-hub_<version>_amd64.deb` or `UnrealHub-<version>.AppImage`.
+- **macOS:** `UnrealHub-<version>-arm64.dmg` or `UnrealHub-<version>-arm64-mac.zip`.
 
-Programlar imzalı değildir; işletim sisteminiz ilk açılışta onay isteyebilir. İndirdiğiniz dosyaları `SHA256SUMS.txt` ile doğrulayabilirsiniz.
+Downloads are not code-signed, so your OS may show a warning on first launch. You can verify files against `SHA256SUMS.txt`.
 
-Windows'ta 1.6.x sürümünün üzerine kurulabilir: eski program kaldırılır, projeleriniz, notlarınız ve ayarlarınız kalır. Verileriniz Windows'ta `%APPDATA%\unreal-hub`, Linux'ta `~/.config/unreal-hub`, macOS'ta `~/Library/Application Support/unreal-hub` klasöründe durur.
+On Windows, you can install directly over 1.6.x: the old version is removed while your projects, notes, and settings are kept. Data is stored in `%APPDATA%\unreal-hub` (Windows), `~/.config/unreal-hub` (Linux), or `~/Library/Application Support/unreal-hub` (macOS).
 
 ## Flow Launcher
 
-Projeleri klavyeden aramak ve açmak için [Flow Launcher eklentisi](https://github.com/Sami-Uysal/Flow.Launcher.Plugin.UnrealHub) kullanılabilir.
+Use the [Flow Launcher plugin](https://github.com/Sami-Uysal/Flow.Launcher.Plugin.UnrealHub) to search and open projects from the keyboard.
 
-## Geliştirme
+## Development
 
-Rust 1.100 ve Visual Studio C++ derleme araçları gerekir.
+Requires Rust 1.100. On Windows, you also need Visual Studio C++ build tools.
 
 ```powershell
 cargo run
 cargo test
 ```
 
-Kurulum programını ve taşınabilir dosyayı `target/dist` içine üretmek için (PowerShell 7):
+Packaging scripts output to `target/dist`:
 
-```powershell
-pwsh packaging/build.ps1
-```
+- Windows (PowerShell 7): `pwsh packaging/build.ps1`
+- Linux: `bash packaging/build-linux.sh`
+- macOS: `bash packaging/build-macos.sh`
 
-## Çeviri
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
-Yeni dil için kod yazmak gerekmez, `locales/` içine tek dosya yeter: [docs/TRANSLATING.md](docs/TRANSLATING.md) (İngilizce). Çince çeviri GoldenDragons'a ait.
+## Translations
 
-## Lisans
+Adding a language requires no code changes, just one file in `locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.
 
-[MIT](LICENSE). Kullanılan kütüphane, yazı tipi ve simgelerin lisansları her sürümde `THIRD-PARTY-LICENSES.txt` dosyasındadır.
+## License
+
+[MIT](LICENSE). Every release includes `THIRD-PARTY-LICENSES.txt` covering the libraries, font, and icons used.
