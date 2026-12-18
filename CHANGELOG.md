@@ -1,6 +1,6 @@
 # Değişiklik günlüğü
 
-## 2.0.0 (yayınlanmadı)
+## 2.0.0 — 2026-12-18
 
 Uygulama Rust ile baştan yazıldı; Electron kalktı.
 
