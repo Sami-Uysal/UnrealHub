@@ -1477,7 +1477,7 @@ fn actions(app: &mut App, ui: &mut Ui, entry: &Entry, asset: Option<&Asset>, tex
         .map(|item| (item.path.clone(), item.id.clone()));
     if entry.finished && entry.kind == Some(Kind::CodePlugin) {
         let name = text.t("marketplace.installEngine");
-        if action_row(ui, icon::ENGINE, name, color).clicked() {
+        if action_row(ui, icon::VECTOR_THREE, name, color).clicked() {
             app.open_install(entry, Goal::Engine);
         }
     }

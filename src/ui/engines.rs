@@ -74,7 +74,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 } else {
                     ("engines.noEngines", "engines.noEnginesDesc")
                 };
-                empty(ui, icon::ENGINE, text.t(title), text.t(detail));
+                empty(ui, icon::VECTOR_THREE, text.t(title), text.t(detail));
             }
             for (kind, title) in [
                 (EngineKind::Installed, "engines.installedBuilds"),

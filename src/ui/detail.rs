@@ -329,7 +329,12 @@ fn facts(app: &App, ui: &mut Ui, item: &Item, text: &I18n) {
             }),
         (None, _) => text.t("projects.unknownEngineVersion").to_string(),
     };
-    fact(ui, Some(icon::ENGINE), text.t("projects.engine"), &engine);
+    fact(
+        ui,
+        Some(icon::VECTOR_THREE),
+        text.t("projects.engine"),
+        &engine,
+    );
     if app.settings.git {
         let branch = match app.git.get(&item.key) {
             None => text.t("common.loading").to_string(),

@@ -70,7 +70,7 @@ impl Screen {
 
     const MENU: [(Self, &'static str, &'static str); 3] = [
         (Self::Projects, icon::SQUARES_FOUR, "sidebar.projects"),
-        (Self::Engines, icon::ENGINE, "sidebar.engines"),
+        (Self::Engines, icon::VECTOR_THREE, "sidebar.engines"),
         (Self::Market, icon::CUBE, "sidebar.marketplace"),
     ];
 
