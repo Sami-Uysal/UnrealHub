@@ -61,17 +61,25 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let roots: &[&str] = if cfg!(windows) {
-            &[
+        let mut engine_paths = Vec::new();
+        if cfg!(windows) {
+            for root in [
                 r"C:\Program Files\Epic Games",
                 r"D:\Epic Games",
                 r"C:\Epic Games",
-            ]
-        } else {
-            &[]
-        };
+            ] {
+                engine_paths.push(root.to_string());
+            }
+        } else if cfg!(target_os = "macos") {
+            engine_paths.push("/Users/Shared/Epic Games".into());
+        } else if cfg!(target_os = "linux") {
+            if let Some(home) = paths::variable("HOME") {
+                engine_paths.push(home.join("UnrealEngine").to_string_lossy().into_owned());
+            }
+            engine_paths.push("/opt/UnrealEngine".into());
+        }
         Self {
-            engine_paths: roots.iter().map(|root| root.to_string()).collect(),
+            engine_paths,
             project_paths: Vec::new(),
             project_overrides: BTreeMap::new(),
             extra: Extra::new(),

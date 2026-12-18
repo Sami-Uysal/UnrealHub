@@ -32,16 +32,15 @@ Unreal Engine projelerinizi ve motor sürümlerinizi tek pencereden yöneten, a�
 
 ## Kurulum
 
-Windows 10 veya 11 (64 bit) gerekir. [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) sayfasında iki dosya vardır:
+Windows 10/11 (64 bit), Linux (x86_64) ve macOS (Apple Silicon) desteklenir. [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) sayfasındaki dosyalar:
 
-- `UnrealHub-Setup-<sürüm>.exe`: yalnız sizin hesabınıza kurar, yönetici izni istemez ve güncellemeleri uygulamanın içinden alır.
-- `UnrealHub-Portable-<sürüm>.exe`: kurulmadan çalışan tek dosya. Yeni sürümü haber verir, dosyayı siz değiştirirsiniz.
+- **Windows:** `UnrealHub-Setup-<sürüm>.exe` (yalnız sizin hesabınıza kurar, yönetici izni istemez ve uygulama içi güncelleme alır) veya `UnrealHub-Portable-<sürüm>.exe` (kurulumsuz tek dosya).
+- **Linux:** `unreal-hub_<sürüm>_amd64.deb` veya `UnrealHub-<sürüm>.AppImage`.
+- **macOS:** `UnrealHub-<sürüm>-arm64.dmg` veya `UnrealHub-<sürüm>-arm64-mac.zip`.
 
-Programlar imzalı değil. Windows "bilinmeyen yayıncı" uyarısı gösterebilir; indirdiğiniz dosyayı `SHA256SUMS.txt` ile karşılaştırabilirsiniz.
+Programlar imzalı değildir; işletim sisteminiz ilk açılışta onay isteyebilir. İndirdiğiniz dosyaları `SHA256SUMS.txt` ile doğrulayabilirsiniz.
 
-1.6.x sürümünün üzerine kurulabilir: eski program kaldırılır, projeleriniz, notlarınız ve ayarlarınız kalır. 2.0 için Linux ve macOS paketi yok, bu sistemlerde son sürüm 1.6.1'dir.
-
-Verileriniz `%APPDATA%\unreal-hub` klasöründe durur ve kaldırma sırasında silinmez.
+Windows'ta 1.6.x sürümünün üzerine kurulabilir: eski program kaldırılır, projeleriniz, notlarınız ve ayarlarınız kalır. Verileriniz Windows'ta `%APPDATA%\unreal-hub`, Linux'ta `~/.config/unreal-hub`, macOS'ta `~/Library/Application Support/unreal-hub` klasöründe durur.
 
 ## Flow Launcher
 

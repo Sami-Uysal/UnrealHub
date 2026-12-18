@@ -23,16 +23,15 @@
 
 ## 安装
 
-需要 64 位 Windows 10 或 11。[Releases](https://github.com/Sami-Uysal/UnrealHub/releases) 页面提供两个文件：
+支持 64 位 Windows 10/11、Linux (x86_64) 和 macOS (Apple Silicon)。[Releases](https://github.com/Sami-Uysal/UnrealHub/releases) 页面提供以下安装包：
 
-- `UnrealHub-Setup-<版本>.exe`：仅为当前用户安装，不需要管理员权限，可在应用内更新。
-- `UnrealHub-Portable-<版本>.exe`：无需安装的单个文件。它会提示有新版本，但需要您自己替换文件。
+- **Windows：** `UnrealHub-Setup-<版本>.exe`（仅为当前用户安装，无需管理员权限，支持应用内更新）或 `UnrealHub-Portable-<版本>.exe`（免安装便携版）。
+- **Linux：** `unreal-hub_<版本>_amd64.deb` 或 `UnrealHub-<版本>.AppImage`。
+- **macOS：** `UnrealHub-<版本>-arm64.dmg` 或 `UnrealHub-<版本>-arm64-mac.zip`。
 
-程序没有代码签名，Windows 可能提示“未知发布者”。您可以用 `SHA256SUMS.txt` 核对下载的文件。
+程序未进行代码签名，首次打开时系统可能会提示确认。您可以使用 `SHA256SUMS.txt` 核对下载文件的哈希。
 
-可以直接安装在 1.6.x 之上：旧程序会被移除，项目、笔记和设置会保留。GoldenDragons 分支的 `-zh` 版本不会自动收到 2.0，需要手动下载安装。2.0 没有 Linux 和 macOS 安装包，这些系统的最后版本是 1.6.1。
-
-数据保存在 `%APPDATA%\unreal-hub`，卸载时不会删除。
+在 Windows 上可以直接安装在 1.6.x 之上：旧程序会被移除，项目、笔记和设置会保留（GoldenDragons 分支的 `-zh` 版本需手动下载安装）。数据分别保存在 `%APPDATA%\unreal-hub`（Windows）、`~/.config/unreal-hub`（Linux）或 `~/Library/Application Support/unreal-hub`（macOS）。
 
 ## 开发
 

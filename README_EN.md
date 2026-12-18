@@ -32,16 +32,15 @@ Version 2.0 is a full rewrite in Rust, without Electron or a bundled browser. On
 
 ## Installation
 
-Requires 64-bit Windows 10 or 11. The [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) page has two files:
+Supports 64-bit Windows 10/11, Linux (x86_64), and macOS (Apple Silicon). The [Releases](https://github.com/Sami-Uysal/UnrealHub/releases) page provides:
 
-- `UnrealHub-Setup-<version>.exe` installs for your account only, needs no administrator rights and receives updates from inside the app.
-- `UnrealHub-Portable-<version>.exe` is a single file that runs without installation. It tells you about a new version, and you replace the file yourself.
+- **Windows:** `UnrealHub-Setup-<version>.exe` (installs for your account without administrator rights and receives in-app updates) or `UnrealHub-Portable-<version>.exe` (single-file portable build).
+- **Linux:** `unreal-hub_<version>_amd64.deb` or `UnrealHub-<version>.AppImage`.
+- **macOS:** `UnrealHub-<version>-arm64.dmg` or `UnrealHub-<version>-arm64-mac.zip`.
 
-The programs are not signed, so Windows may warn about an unknown publisher. You can compare your download with `SHA256SUMS.txt`.
+The programs are not code-signed, so your OS may prompt on first launch. You can verify downloads against `SHA256SUMS.txt`.
 
-You can install over 1.6.x: the old program is removed, while your projects, notes and settings stay. There is no Linux or macOS package of 2.0; the last version for those systems is 1.6.1.
-
-Your data lives in `%APPDATA%\unreal-hub` and is not deleted when you uninstall.
+On Windows, you can install directly over 1.6.x: the old program is removed while your projects, notes, and settings stay. Data lives in `%APPDATA%\unreal-hub` (Windows), `~/.config/unreal-hub` (Linux), or `~/Library/Application Support/unreal-hub` (macOS).
 
 ## Flow Launcher
 

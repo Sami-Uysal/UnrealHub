@@ -580,7 +580,7 @@ fn demo_with(builder: HarnessBuilder<App>, prelude: Prelude) -> Test {
         scan: false,
         custom_frame: true,
     };
-    let store = Store::new(r"D:\Veri\unreal-hub");
+    let store = Store::new(std::env::temp_dir().join("unreal-hub-demo"));
     let mut test = open(builder, store, prelude, environment);
     let app = test.state_mut();
     let items = app.projects.clone();

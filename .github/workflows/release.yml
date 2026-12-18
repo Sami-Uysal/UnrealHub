@@ -13,8 +13,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-latest
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        name: Verify version matches tag and create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          TAG="v$VERSION"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "$VERSION" --generate-notes --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          fi
+
+  package:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
       contents: write
@@ -22,53 +54,79 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config cmake \
+            libfontconfig1-dev libx11-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+            squashfs-tools file desktop-file-utils
       - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - id: version
-        name: Verify version matches tag
+      - run: cargo test --locked
+      - name: Package Windows
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "Tag $env:GITHUB_REF_NAME does not match Cargo.toml version $version"
-          }
-          "version=$version" >> $env:GITHUB_OUTPUT
-      - run: cargo test --locked
-      - run: pwsh -NoProfile -File packaging/build.ps1
-      - name: Publish GitHub Release
+          pwsh -NoProfile -File packaging/build.ps1
+          Remove-Item -Force target/dist/SHA256SUMS.txt -ErrorAction SilentlyContinue
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        run: bash packaging/build-linux.sh
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        run: bash packaging/build-macos.sh
+      - name: Upload assets to GitHub Release (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          Get-Content target/dist/SHA256SUMS.txt | ForEach-Object {
-            if ($_ -match '^([0-9a-f]{64})\s+(.+)$') {
-              $actual = (Get-FileHash (Join-Path target/dist $Matches[2]) -Algorithm SHA256).Hash.ToLower()
-              if ($actual -ne $Matches[1]) {
-                throw "SHA-256 mismatch for $($Matches[2])"
-              }
-            }
-          }
-          $tag = "v$env:VERSION"
           $files = Get-ChildItem target/dist -File | ForEach-Object { $_.FullName }
-          $PSNativeCommandUseErrorActionPreference = $false
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          $exists = ($LASTEXITCODE -eq 0)
-          $PSNativeCommandUseErrorActionPreference = $true
-          if ($exists) {
-            gh release upload $tag @files --clobber --repo $env:GITHUB_REPOSITORY
-          } else {
-            $flags = @(
-              '--title', $env:VERSION,
-              '--generate-notes',
-              '--repo', $env:GITHUB_REPOSITORY,
-              '--target', $env:GITHUB_SHA
-            )
-            if ($env:VERSION.Contains('-')) {
-              $flags += '--prerelease'
-            } else {
-              $flags += '--latest'
-            }
-            gh release create $tag @files @flags
-          }
+          gh release upload "v$env:VERSION" @files --clobber --repo $env:GITHUB_REPOSITORY
+      - name: Upload assets to GitHub Release (Unix)
+        if: runner.os != 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh release upload "v$VERSION" target/dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Generate unified SHA256SUMS.txt and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets > assets.json
+          python3 - <<'PY'
+          import json
+          assets = json.load(open("assets.json", encoding="utf-8"))["assets"]
+          exts = (".exe", ".deb", ".AppImage", ".dmg", ".zip")
+          lines = []
+          for a in sorted(assets, key=lambda x: x["name"]):
+              name = a["name"]
+              digest = a.get("digest") or ""
+              if name.endswith(exts) and digest.startswith("sha256:"):
+                  lines.append(f"{digest[7:]}  {name}")
+          with open("SHA256SUMS.txt", "w", encoding="utf-8", newline="\n") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+          gh release upload "$TAG" SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+          flags=(--draft=false --repo "$GITHUB_REPOSITORY")
+          if [[ "$VERSION" == *-* ]]; then
+            flags+=(--prerelease)
+          else
+            flags+=(--latest)
+          fi
+          gh release edit "$TAG" "${flags[@]}"

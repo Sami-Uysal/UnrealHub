@@ -39,9 +39,13 @@ impl Locations {
         Self {
             registry: Registry::system(),
             epic_data: local.as_ref().map(|dir| dir.join("com.epicgames.eglv2")),
-            program_data: cfg!(windows).then(|| {
-                paths::variable("ProgramData").unwrap_or_else(|| r"C:\ProgramData".into())
-            }),
+            program_data: if cfg!(windows) {
+                Some(paths::variable("ProgramData").unwrap_or_else(|| r"C:\ProgramData".into()))
+            } else if cfg!(target_os = "macos") {
+                Some(PathBuf::from("/Users/Shared"))
+            } else {
+                None
+            },
             unreal_settings: if cfg!(windows) {
                 local.map(|dir| dir.join("UnrealEngine"))
             } else {
@@ -59,10 +63,58 @@ impl Locations {
     }
 }
 
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) fn install_ini(path: &std::path::Path) -> Read<(String, PathBuf)> {
+    let text = match crate::text::read(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Read::default(),
+        Err(error) => {
+            return Read {
+                errors: vec![Error::new(crate::Code::SourceRead, path, error)],
+                ..Read::default()
+            };
+        }
+    };
+    let mut items = Vec::new();
+    let mut in_section = false;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with(';') || line.starts_with('#') {
+            continue;
+        }
+        if let Some(section) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
+            in_section = section.trim().eq_ignore_ascii_case("Installations");
+            continue;
+        }
+        if in_section && let Some((key, value)) = line.split_once('=') {
+            let key = key.trim();
+            let value = value.trim().trim_matches('"');
+            if !key.is_empty() && !value.is_empty() {
+                items.push((key.to_string(), PathBuf::from(value)));
+            }
+        }
+    }
+    Read {
+        items,
+        present: true,
+        errors: Vec::new(),
+    }
+}
+
 #[cfg(not(windows))]
 impl Registry {
     pub fn system() -> Self {
-        Self::default()
+        let builds = paths::app_support()
+            .map(|dir| dir.join("Epic").join("UnrealEngine").join("Install.ini"))
+            .map(|path| install_ini(&path))
+            .unwrap_or_default();
+        Self {
+            builds,
+            ..Self::default()
+        }
     }
 }
 
@@ -142,5 +194,36 @@ impl Registry {
                 .filter(|path| !path.is_empty())
                 .map(PathBuf::from),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn reads_unix_install_ini() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = install_ini(&dir.path().join("missing.ini"));
+        assert!(!missing.present);
+        assert!(missing.items.is_empty());
+
+        let file = dir.path().join("Install.ini");
+        fs::write(
+            &file,
+            "[Other]\nFoo=/tmp/ignored\n[Installations]\n{GUID-1}=/Users/Shared/UE_5.7\n5.8=\"/opt/UnrealEngine\"\n",
+        )
+        .unwrap();
+        let read = install_ini(&file);
+        assert!(read.present);
+        assert!(read.errors.is_empty());
+        assert_eq!(
+            read.items,
+            vec![
+                ("{GUID-1}".into(), PathBuf::from("/Users/Shared/UE_5.7")),
+                ("5.8".into(), PathBuf::from("/opt/UnrealEngine")),
+            ]
+        );
     }
 }
