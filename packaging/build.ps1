@@ -27,6 +27,15 @@ function Write-Notices {
     $texts = [ordered]@{}
     $lines = [Collections.Generic.List[string]]::new()
     $bare = [Collections.Generic.List[string]]::new()
+    $mitFallback = (@'
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+'@).Trim() -replace "`r`n", "`n"
     foreach ($name in $used) {
         $package = $packages[$name]
         $lines.Add("$name | $($package.license) | $($package.repository)")
@@ -34,8 +43,12 @@ function Write-Notices {
         $files = Get-ChildItem $folder -Recurse -Depth 3 -File |
             Where-Object { $_.Name -match '^(un)?(licen[cs]e|copying|notice|copyright)' -and $_.Extension -notin '.rs', '.py', '.json' }
         if (!$files) {
-            if ($package.license -notmatch 'Apache-2\.0|BSL-1\.0') { throw "no license text for $name ($($package.license))" }
+            if ($package.license -notmatch 'Apache-2\.0|BSL-1\.0|\bMIT\b') { throw "no license text for $name ($($package.license))" }
             $bare.Add($name)
+            if ($package.license -notmatch 'Apache-2\.0|BSL-1\.0') {
+                if (!$texts.Contains($mitFallback)) { $texts[$mitFallback] = [Collections.Generic.List[string]]::new() }
+                if (!$texts[$mitFallback].Contains($name)) { $texts[$mitFallback].Add($name) }
+            }
         }
         foreach ($file in $files) {
             $text = (Get-Content $file -Raw).Trim() -replace "`r`n", "`n"
@@ -50,7 +63,7 @@ function Write-Notices {
     [void]$output.Append("Inter font | OFL-1.1 | https://github.com/rsms/inter`n")
     [void]$output.Append("Phosphor icons | MIT | https://github.com/phosphor-icons/core`n")
     [void]$output.Append(($lines -join "`n") + "`n")
-    [void]$output.Append("`nThese packages ship without a license file. They are used under the Apache License 2.0 where it is offered, otherwise under the Boost Software License 1.0: $($bare -join ', ')`n")
+    [void]$output.Append("`nThese packages ship without a license file and are used under their declared license (Apache-2.0, MIT, or BSL-1.0): $($bare -join ', ')`n")
     foreach ($entry in $texts.GetEnumerator()) {
         [void]$output.Append("`n$rule`n$($entry.Value -join ', ')`n$rule`n`n$($entry.Key)`n")
     }

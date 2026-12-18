@@ -3,62 +3,72 @@ name: Release
 on:
   workflow_dispatch:
   push:
-    tags: ['v2*']
+    tags:
+      - 'v*'
 
 permissions: {}
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
+  release:
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
-      contents: read
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - id: version
-        name: Compare the tag with the version in Cargo.toml
+        name: Verify version matches tag
+        shell: pwsh
         run: |
           $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "Tag $env:GITHUB_REF_NAME does not match version $version"
+            throw "Tag $env:GITHUB_REF_NAME does not match Cargo.toml version $version"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
       - run: cargo test --locked
-      - run: packaging/build.ps1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: package
-          path: target/dist
-          if-no-files-found: error
-
-  draft:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: package
-          path: package
-      - name: Create a draft release
+      - run: pwsh -NoProfile -File packaging/build.ps1
+      - name: Publish GitHub Release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          (cd package && sha256sum --check SHA256SUMS.txt)
-          options=(--draft --title "UnrealHub $VERSION" --notes "Write the release notes here before publishing.")
-          if [[ "$VERSION" == *-* ]]; then
-            options+=(--prerelease)
-          fi
-          gh release create "v$VERSION" package/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" "${options[@]}"
+          $ErrorActionPreference = 'Stop'
+          Get-Content target/dist/SHA256SUMS.txt | ForEach-Object {
+            if ($_ -match '^([0-9a-f]{64})\s+(.+)$') {
+              $actual = (Get-FileHash (Join-Path target/dist $Matches[2]) -Algorithm SHA256).Hash.ToLower()
+              if ($actual -ne $Matches[1]) {
+                throw "SHA-256 mismatch for $($Matches[2])"
+              }
+            }
+          }
+          $tag = "v$env:VERSION"
+          $files = Get-ChildItem target/dist -File | ForEach-Object { $_.FullName }
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($exists) {
+            gh release upload $tag @files --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            $flags = @(
+              '--title', $env:VERSION,
+              '--generate-notes',
+              '--repo', $env:GITHUB_REPOSITORY,
+              '--target', $env:GITHUB_SHA
+            )
+            if ($env:VERSION.Contains('-')) {
+              $flags += '--prerelease'
+            } else {
+              $flags += '--latest'
+            }
+            gh release create $tag @files @flags
+          }
