@@ -8,8 +8,6 @@ Each language is one file in `locales/`. The build finds the files by itself, so
 | English (reference) | `en.json` |
 | 简体中文 | `zh-CN.json` |
 
-These files belong to UnrealHub 2.0. The old Electron app keeps its own copies in `legacy/src/locales/`; they no longer change.
-
 ## Add a language
 
 1. Copy `locales/en.json` to a new file named after the [language code](https://en.wikipedia.org/wiki/IETF_language_tag), such as `de.json` or `pt-BR.json`. You can do this on GitHub.

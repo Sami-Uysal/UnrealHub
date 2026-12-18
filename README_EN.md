@@ -62,8 +62,6 @@ To build the installer and the portable file into `target/dist` (PowerShell 7):
 pwsh packaging/build.ps1
 ```
 
-The old Electron version stays in `legacy/` for comparison only.
-
 ## Translations
 
 A new language needs no code, just one file in `locales/`. See [docs/TRANSLATING.md](docs/TRANSLATING.md). The Chinese translation is by GoldenDragons.

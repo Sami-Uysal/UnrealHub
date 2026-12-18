@@ -49,7 +49,7 @@ cargo test
 pwsh packaging/build.ps1
 ```
 
-旧的 Electron 版本保留在 `legacy/` 中，仅供对照。各版本变更见 [改动日志](CHANGELOG.md)。
+各版本变更见 [改动日志](CHANGELOG.md)。
 
 ## 翻译
 

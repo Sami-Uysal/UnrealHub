@@ -62,8 +62,6 @@ Kurulum programını ve taşınabilir dosyayı `target/dist` içine üretmek iç
 pwsh packaging/build.ps1
 ```
 
-Eski Electron sürümü `legacy/` klasöründe, yalnız karşılaştırma için durur. Yayın adımları: [docs/RELEASE.md](docs/RELEASE.md).
-
 ## Çeviri
 
 Yeni dil için kod yazmak gerekmez, `locales/` içine tek dosya yeter: [docs/TRANSLATING.md](docs/TRANSLATING.md) (İngilizce). Çince çeviri GoldenDragons'a ait.

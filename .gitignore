@@ -1,40 +1,68 @@
+# Rust
+/target/
+**/*.rs.bk
+
 # Logs
 logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# Editor & OS
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-
-# Electron Build Output
-dist-electron
-release/
-
-# Rust
-/target/
+*.local
 
 # User Config (local paths, overrides)
 config.json
 projects.json
 extracted
-# Local agent runtime state
+
+# AI / Agent tools & local state
+.ai/
+ai/
+.agent/
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.kiro/
+.omc/
 .omx/
+.roo/
+.windsurf/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
 graphify-out/
+
+# Local-only folders & internal docs
 /assetsmanager/
+/design/
+/github-assets/
+/legacy/
+/docs/plans/
+/docs/STATUS.md
+/docs/EPIC-TEST.md
+/docs/RELEASE.md
+/docs/screens/*
+!/docs/screens/board-en.png
+!/docs/screens/board-tr.png
+!/docs/screens/config-en.png
+!/docs/screens/config-tr.png
+!/docs/screens/engines-en.png
+!/docs/screens/engines-tr.png
+!/docs/screens/engines-zh-CN.png
+!/docs/screens/git-en.png
+!/docs/screens/git-tr.png
+!/docs/screens/projects-en.png
+!/docs/screens/projects-tr.png
+!/docs/screens/projects-zh-CN.png
