@@ -214,7 +214,10 @@
     "renamed": "已重命名",
     "deleted": "已删除",
     "conflict": "冲突",
-    "moreFiles": "另有 {{count}} 个"
+    "moreFiles": "另有 {{count}} 个",
+    "search": "搜索提交、作者或哈希",
+    "noMatch": "没有匹配的提交",
+    "clean": "工作区干净"
   },
   "contextMenu": {
     "launch": "启动",

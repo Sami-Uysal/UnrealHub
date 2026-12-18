@@ -214,7 +214,10 @@
     "renamed": "Renamed",
     "deleted": "Deleted",
     "conflict": "Conflict",
-    "moreFiles": "and {{count}} more"
+    "moreFiles": "and {{count}} more",
+    "search": "Search commits, authors or hashes",
+    "noMatch": "No matching commits",
+    "clean": "Working tree clean"
   },
   "contextMenu": {
     "launch": "Launch",

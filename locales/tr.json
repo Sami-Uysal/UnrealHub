@@ -214,7 +214,10 @@
     "renamed": "Adı değişti",
     "deleted": "Silindi",
     "conflict": "Çakışma",
-    "moreFiles": "ve {{count}} dosya daha"
+    "moreFiles": "ve {{count}} dosya daha",
+    "search": "Commit, yazar veya kimlik ara",
+    "noMatch": "Eşleşen commit yok",
+    "clean": "Çalışma alanı temiz"
   },
   "contextMenu": {
     "launch": "Başlat",

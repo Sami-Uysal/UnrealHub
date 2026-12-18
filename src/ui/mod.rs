@@ -837,6 +837,7 @@ impl App {
         };
         if pressed(Modifiers::COMMAND, Key::F) || pressed(Modifiers::COMMAND, Key::K) {
             match self.screen {
+                Screen::History => self.history.focus = true,
                 Screen::Config => self.config.focus = true,
                 Screen::Market => self.market.focus_search(),
                 _ => {

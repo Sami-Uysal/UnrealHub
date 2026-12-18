@@ -1201,6 +1201,10 @@ fn a_repository_is_created_and_committed() {
         text.is_some_and(|text| text.starts_with(message))
     });
     real.test
+        .get_by_role_and_label(Kind::ComboBox, "Branches")
+        .click();
+    real.test.run_steps(2);
+    real.test
         .get_by_role_and_label(Kind::RadioButton, "other")
         .click();
     real.test.run_steps(3);
