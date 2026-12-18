@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 2.0.1 — 2026-12-18
+
+Linux ve macOS desteği ile çoklu platform Release paketlemesi eklendi.
+
 ## 2.0.0 — 2026-12-18
 
 Uygulama Rust ile baştan yazıldı; Electron kalktı.
