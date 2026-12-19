@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 2.0.2 — 2026-12-19
+
+Linux paketleri daha geniş dağıtım uyumluluğu için Ubuntu 22.04 üzerinde derleniyor.
+
 ## 2.0.1 — 2026-12-18
 
 Linux ve macOS desteği ile çoklu platform Release paketlemesi eklendi.
