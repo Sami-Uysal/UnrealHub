@@ -51,7 +51,7 @@ Section: devel
 Priority: optional
 Architecture: amd64
 Maintainer: Sami Uysal <contact@samiuysal.me>
-Depends: libc6, libfontconfig1, libgl1, libx11-6, libxcb-render0, libxcb-shape0, libxcb-xfixes0, libxkbcommon0
+Depends: libc6, libfontconfig1, libgl1, libx11-6, libxcb-render0, libxcb-shape0, libxcb-xfixes0, libxkbcommon0, libxkbcommon-x11-0
 Description: Unreal Engine and project manager
 EOF
 
@@ -60,8 +60,15 @@ dpkg-deb --build --root-owner-group "$DEB_DIR" "$DEB_FILE"
 
 # --- .AppImage ---
 APPDIR="target/AppDir"
-mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/applications"
 install -m 0755 "$APP_BIN" "$APPDIR/usr/bin/unreal-hub"
+for pattern in 'libxkbcommon.so*' 'libxkbcommon-x11.so*' 'libxcb-xkb.so*'; do
+  for lib in /usr/lib/x86_64-linux-gnu/$pattern; do
+    if [[ -e "$lib" || -L "$lib" ]]; then
+      cp -a "$lib" "$APPDIR/usr/lib/"
+    fi
+  done
+done
 printf '%s' "$DESKTOP_CONTENT" > "$APPDIR/unreal-hub.desktop"
 printf '%s' "$DESKTOP_CONTENT" > "$APPDIR/usr/share/applications/unreal-hub.desktop"
 install -m 0644 assets/icon.png "$APPDIR/unreal-hub.png"
@@ -70,6 +77,7 @@ install -m 0644 assets/icon.png "$APPDIR/.DirIcon"
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$HERE/usr/bin/unreal-hub" "$@"
 EOF
 chmod 0755 "$APPDIR/AppRun"

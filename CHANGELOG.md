@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 2.0.3 — 2026-12-19
+
+Linux AppImage içine `libxkbcommon-x11` kütüphaneleri eklendi ve `.deb` bağımlılıkları güncellendi.
+
 ## 2.0.2 — 2026-12-19
 
 Linux paketleri daha geniş dağıtım uyumluluğu için Ubuntu 22.04 üzerinde derleniyor.
